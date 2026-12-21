@@ -105,6 +105,28 @@
     $("undo").click(); ok("вставка списка отменяется одним шагом", D.staff.length === 1);
     $("pasteW").value = " \n"; $("pasteB").click(); ok("пустой список отклонён", D.staff.length === 1 && note(/Список пуст/));
     for (let i = 0; i < 40 && !(await idb("readonly", st => st.getAllKeys()) || []).length; i++) await new Promise(r => setTimeout(r, 50)); snaps = []; await loadSnaps(); ok("копия дня создана", snaps.length === 1);
+    // ---- файл данных: заполненный файл нельзя молча затереть
+    {
+      const mine = JSON.stringify(D), mineStamp = stamp, full = wrap(), fake = text => { const f = { name: "test.json", text, writes: 0, getFile: async () => ({ text: async () => f.text, lastModified: f.writes }), createWritable: async () => ({ write: async x => { f.text = x; f.writes++; }, close: async () => {} }) }; return f; };
+      const reset = () => { clearTimeout(saveTimer); fh = null; fstate = "none"; lastMod = 0; };
+      let f = fake(full); D = fresh(); stamp = ""; await connect(f, "new");
+      ok("«Создать файл данных» поверх заполненного файла из пустой программы: файл не затёрт, его данные загружены", f.writes === 0 && fstate === "ok" && JSON.stringify(D) === mine);
+      reset(); f = fake(full); D = fresh(); D.org = "Другая"; stamp = "9999"; await connect(f, "new");
+      ok("«Создать файл данных» поверх файла с другими данными: файл не затёрт, программа спрашивает", f.writes === 0 && fstate === "exists" && D.org === "Другая" && /другие данные/.test($("fstat").textContent) && !!$("ftheirs"));
+      $("ftheirs").click(); await new Promise(r => setTimeout(r, 50)); ok("«Загрузить из файла» берёт данные файла", JSON.stringify(D) === mine && fstate === "ok" && f.writes === 0);
+      reset(); f = fake(full); D = fresh(); stamp = "9999"; await connect(f, "resume");
+      ok("«Подключить файл»: пустые данные браузера не затирают файл, даже если они новее", f.writes === 0 && JSON.stringify(D) === mine && fstate === "ok");
+      reset(); f = fake(full); D = fresh(); D.org = "Другая"; stamp = "9999"; await connect(f, "resume");
+      ok("«Подключить файл»: разные данные — файл не тронут, программа спрашивает", f.writes === 0 && fstate === "exists" && D.org === "Другая");
+      $("fmine").click(); await new Promise(r => setTimeout(r, 50)); ok("«Записать мою версию» — только по явному выбору", f.writes === 1 && JSON.parse(f.text).D.org === "Другая" && fstate === "ok");
+      reset(); f = fake(full); D = fresh(); stamp = ""; undoStack = [JSON.stringify(D)]; await connect(f, "open");
+      ok("после открытия файла «Отменить» не может записать в него прежние данные", JSON.stringify(D) === mine && undoStack.length === 0 && f.writes === 0);
+      D = fresh(); await writeFile(); ok("пустые данные в подключённый заполненный файл не пишутся", f.writes === 0 && fstate === "exists");
+      reset(); const nv = JSON.parse(full); nv.v = 99; nv.D.v = 99; f = fake(JSON.stringify(nv)); D = JSON.parse(mine); await connect(f, "open"); const st1 = fstate; await connect(f, "new");
+      ok("файл от более новой программы не читается и не перезаписывается, фраза объясняет", st1 === "newer" && fstate === "newer" && f.writes === 0 && fh === null && /более новой версией/.test($("fstat").textContent));
+      reset(); f = fake(""); await connect(f, "new"); ok("новый пустой файл записывается сразу", f.writes === 1 && JSON.stringify(JSON.parse(f.text).D) === mine && fstate === "ok");
+      reset(); D = JSON.parse(mine); stamp = mineStamp; render();
+    }
     ui.lang = "az"; for (const v of ["plan", "hours", "pay", "bal", "set", "help"]) { ui.view = v; render(); } ok("все экраны на азербайджанском без ошибок", $("err").style.display !== "block");
     const keys = o => Object.keys(o).sort().join(); ok("переводы полные", keys(T.az) === keys(T.ru) && keys(T.az.e) === keys(T.ru.e));
   } catch (e) { R.push("FAIL исключение: " + e.message); }

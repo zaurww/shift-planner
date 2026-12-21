@@ -190,6 +190,11 @@ test("время, набранное руками: 24 часа, без AM/PM", (
   for (const [a, b] of [["9", "09:00"], ["09", "09:00"], ["9:30", "09:30"], ["9.30", "09:30"], ["9,30", "09:30"], ["9 30", "09:30"], ["930", "09:30"], ["0930", "09:30"], [" 18:05 ", "18:05"], ["23:59", "23:59"], ["0", "00:00"], ["2330", "23:30"]]) assert.strictEqual(c.parseTime(a), b, a);
   for (const a of ["", "24", "24:00", "9:60", "9:3", "12345", "8 pm", "08:00 AM", "abc", "-1", null, undefined]) assert.strictEqual(c.parseTime(a), null, String(a));
 });
+test("файл данных: есть ли что терять, файл от более новой программы", () => {
+  const E = c.emptyData(); assert.strictEqual(c.hasData(E), false); E.cal = { 2026: { hol: [], mourn: [], off: [] } }; assert.strictEqual(c.hasData(E), false);
+  for (const fn of [D => D.staff.push({ id: 1 }), D => D.shifts.push({}), D => D.outlets.push({}), D => { D.cells["1|2026-01-01"] = { a: "M" }; }, D => { D.org = "X"; }]) { const D = c.emptyData(); fn(D); assert.strictEqual(c.hasData(D), true); }
+  assert.strictEqual(c.fromNewer({ v: c.VERSION + 1, D: { v: c.VERSION + 1 } }), true); assert.strictEqual(c.fromNewer({ D: { v: c.VERSION } }), false); assert.strictEqual(c.fromNewer({ D: {} }), false); assert.strictEqual(c.fromNewer(null), false); assert.strictEqual(c.fromNewer({ hello: 1 }), false);
+});
 test("неявка без причины: норму не уменьшает, считается отдельно", () => {
   const D = base(), w = D.staff[0];
   D.cells["1|2026-12-07"] = { a: "N" }; D.cells["1|2026-12-08"] = { a: "N" }; D.cells["1|2026-12-09"] = { a: "X" };

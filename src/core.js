@@ -249,6 +249,11 @@ function parseStaff(D, text) {            // список, вставленны�
   }
   return { list, dup };
 }
+const hasData = D => !!(D.staff.length || D.shifts.length || D.outlets.length || Object.keys(D.cells).length || Object.keys(D.frozen || {}).length || String(D.org || "").trim());   // в данных есть что терять
+function fromNewer(raw) {                // файл данных создан более новой программой, чем эта
+  const d = raw && typeof raw === "object" ? (raw.D && typeof raw.D === "object" ? raw.D : raw) : null;
+  return !!d && Number(d.v || raw.v) > VERSION;
+}
 const workerHasData = (D, id) => Object.keys(D.cells).some(k => k.startsWith(id + "|")) || Object.values(D.frozen || {}).some(f => f[id]);
 
 // ---------- загрузка: приведение к текущей версии и проверка целостности ----------
@@ -300,4 +305,4 @@ function validate(D) {                   // список нарушений це
   return e;
 }
 
-if (typeof module !== "undefined") module.exports = { yearBalance, ABS_NORM, parseTime, parseStaff, planOf, repeatDays, copyMonth, sha256, hmac, checkCode, lockKey, codeKey, monthSig, verifyLock, setLock, keepLocked, VERSION, ABS, PERIODS, pad, iso, mdays, r2, hm, fmtT, isTime, isDate, addDays, dayType, isHoliday, calNorm, yearNorm, makeCell, work, cellOf, workOf, inStaff, nightOf, restBefore, violations, mkey, isClosed, monthStatLive, monthStat, closeMonth, openMonth, periodMonths, periodStat, overtime, normName, checkGeneral, checkShift, checkOutlet, checkWorker, parseDm, workerHasData, emptyData, migrate, validate };
+if (typeof module !== "undefined") module.exports = { hasData, fromNewer, yearBalance, ABS_NORM, parseTime, parseStaff, planOf, repeatDays, copyMonth, sha256, hmac, checkCode, lockKey, codeKey, monthSig, verifyLock, setLock, keepLocked, VERSION, ABS, PERIODS, pad, iso, mdays, r2, hm, fmtT, isTime, isDate, addDays, dayType, isHoliday, calNorm, yearNorm, makeCell, work, cellOf, workOf, inStaff, nightOf, restBefore, violations, mkey, isClosed, monthStatLive, monthStat, closeMonth, openMonth, periodMonths, periodStat, overtime, normName, checkGeneral, checkShift, checkOutlet, checkWorker, parseDm, workerHasData, emptyData, migrate, validate };

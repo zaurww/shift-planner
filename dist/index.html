@@ -118,7 +118,7 @@
 <div id="pop"></div>
 <script>
 window.onerror = function (m, s, l) { var e = document.getElementById("err"); e.style.display = "block"; e.textContent = "JSERR: " + m + " (" + l + ")"; };
-const BUILD = "1.3.0 (b2b82584)";
+const BUILD = "1.3.1 (f183895e)";
 const CALENDARS = {"2026": {"check": 1922, "hol": ["01-01", "01-02", "03-08", "03-20", "03-21", "03-22", "03-23", "03-24", "05-09", "05-27", "05-28", "06-15", "06-26", "11-08", "11-09", "12-31"], "mourn": ["01-20"], "off": ["03-09", "03-25", "03-26", "03-27", "03-30", "05-11", "05-29", "11-10"]}};
 "use strict";
 // Расчётное ядро: только чистые функции, без экрана и без хранения. Встраивается в программу сборкой и подключается тестами (Node).
@@ -371,6 +371,11 @@ function parseStaff(D, text) {            // список, вставленны�
   }
   return { list, dup };
 }
+const hasData = D => !!(D.staff.length || D.shifts.length || D.outlets.length || Object.keys(D.cells).length || Object.keys(D.frozen || {}).length || String(D.org || "").trim());   // в данных есть что терять
+function fromNewer(raw) {                // файл данных создан более новой программой, чем эта
+  const d = raw && typeof raw === "object" ? (raw.D && typeof raw.D === "object" ? raw.D : raw) : null;
+  return !!d && Number(d.v || raw.v) > VERSION;
+}
 const workerHasData = (D, id) => Object.keys(D.cells).some(k => k.startsWith(id + "|")) || Object.values(D.frozen || {}).some(f => f[id]);
 
 // ---------- загрузка: приведение к текущей версии и проверка целостности ----------
@@ -422,7 +427,7 @@ function validate(D) {                   // список нарушений це
   return e;
 }
 
-if (typeof module !== "undefined") module.exports = { yearBalance, ABS_NORM, parseTime, parseStaff, planOf, repeatDays, copyMonth, sha256, hmac, checkCode, lockKey, codeKey, monthSig, verifyLock, setLock, keepLocked, VERSION, ABS, PERIODS, pad, iso, mdays, r2, hm, fmtT, isTime, isDate, addDays, dayType, isHoliday, calNorm, yearNorm, makeCell, work, cellOf, workOf, inStaff, nightOf, restBefore, violations, mkey, isClosed, monthStatLive, monthStat, closeMonth, openMonth, periodMonths, periodStat, overtime, normName, checkGeneral, checkShift, checkOutlet, checkWorker, parseDm, workerHasData, emptyData, migrate, validate };
+if (typeof module !== "undefined") module.exports = { hasData, fromNewer, yearBalance, ABS_NORM, parseTime, parseStaff, planOf, repeatDays, copyMonth, sha256, hmac, checkCode, lockKey, codeKey, monthSig, verifyLock, setLock, keepLocked, VERSION, ABS, PERIODS, pad, iso, mdays, r2, hm, fmtT, isTime, isDate, addDays, dayType, isHoliday, calNorm, yearNorm, makeCell, work, cellOf, workOf, inStaff, nightOf, restBefore, violations, mkey, isClosed, monthStatLive, monthStat, closeMonth, openMonth, periodMonths, periodStat, overtime, normName, checkGeneral, checkShift, checkOutlet, checkWorker, parseDm, workerHasData, emptyData, migrate, validate };
 
 
 // ---------- тексты ----------
@@ -440,7 +445,7 @@ const T = {
     sPaste: "Siyahını Excel-dən yapışdır", sPasteP: "Excel-də S.A.A. sütununu (yanındakı vəzifə sütunu ilə birlikdə də olar) kopyalayın və bura yapışdırın: hər sətir — bir işçi.", sPasteBtn: "Siyahıdakı işçiləri əlavə et", pasted: n => `Əlavə edilən işçilər: ${n}.`, pastedDup: s => ` Buraxıldı — artıq siyahıda var: ${s}.`,
     emptyNote: "Hələ işçi yoxdur. «Məlumat faylını aç» düyməsi ilə faylı açın və ya «Sazlamalar» bölməsində iş yerlərini, növbələri və işçiləri daxil edin.",
     fNone: "Məlumat faylı yaradılmayıb — dəyişikliklər yalnız bu brauzerdə saxlanılır. «Məlumat faylı yarat» düyməsini basın.", fLocal: tm => `✓ Brauzerdə saxlanıldı: ${tm}. `, fSaved: (n, t) => `✓ Saxlanıldı: ${n}, ${t}`, sAuto: "«Saxla» düyməsi yoxdur: hər dəyişiklik xanadan çıxan kimi (Enter və ya başqa yerə klik) özü saxlanılır. Saxlanma qeydi yuxarıda sağdadır.", fAsk: n => `«${n}» faylına icazə verin:`, fAskBtn: "Faylı qoş", fNoApi: "Bu brauzer faylı özü saxlaya bilmir — «Ehtiyat nüsxə» düyməsindən istifadə edin (Chrome və ya Edge tövsiyə olunur)", fErr: "Faylı saxlamaq alınmadı — «Ehtiyat nüsxə» düyməsini basın",
-    fBad: "Bu fayl proqramın məlumat faylı deyil və ya zədələnib — yüklənmədi", fConflict: n => `«${n}» faylı başqa yerdə dəyişdirilib.`, fTheirs: "Fayldan yüklə", fMine: "Mənim variantımı yaz",
+    fBad: "Bu fayl proqramın məlumat faylı deyil və ya zədələnib — yüklənmədi", fConflict: n => `«${n}» faylı başqa yerdə dəyişdirilib.`, fExists: n => `«${n}» faylında başqa məlumat var — fayl dəyişdirilməyib. Hansını saxlayaq?`, fNewer: "Bu məlumat faylı proqramın daha yeni versiyası ilə yaradılıb — yüklənmədi və dəyişdirilmədi. Proqramı yeniləyin (keçidlə açılıbsa — Ctrl+F5) və faylı yenidən açın.", fTheirs: "Fayldan yüklə", fMine: "Mənim variantımı yaz",
     worker: "İşçi", hours: "Ay üzrə saat", norm: "Ayın norması", rest: "Dövrün qalığı", people: "nəfər", daysW: "Gün", night: "Gecə saatları", holH: "Bayram saatları",
     none: "✓ Pozuntu yoxdur", probs: n => `Düzəldilməli: ${n}`,
     off: "İstirahət günü", vac: "Məzuniyyət", sick: "Xəstəlik", unpaid: "Ödənişsiz", noshow: "İşə gəlməmə", lgNo: "üzrsüz işə gəlməmə", fact: "Faktiki vaxt (plandan fərqlidirsə):", reset: "Plan vaxtına qaytar", now: "İndi:",
@@ -485,7 +490,7 @@ const T = {
     sPaste: "Вставить список из Excel", sPasteP: "Скопируйте в Excel столбец с ФИО (можно вместе с соседним столбцом должности) и вставьте сюда: каждая строка — один работник.", sPasteBtn: "Добавить работников из списка", pasted: n => `Добавлено работников: ${n}.`, pastedDup: s => ` Пропущены — уже есть в списке: ${s}.`,
     emptyNote: "Работников пока нет. Откройте файл данных кнопкой «Открыть файл данных» или внесите точки, смены и работников в «Настройках».",
     fNone: "Файл данных не создан — изменения хранятся только в этом браузере. Нажмите «Создать файл данных».", fLocal: tm => `✓ Сохранено в браузере в ${tm}. `, fSaved: (n, t) => `✓ Сохранено: ${n}, ${t}`, sAuto: "Кнопки «Сохранить» нет: каждое изменение сохраняется само, как только вы вышли из поля (Enter или щелчок в другом месте). Отметка о сохранении — вверху справа.", fAsk: n => `Разрешите доступ к файлу «${n}»:`, fAskBtn: "Подключить файл", fNoApi: "Этот браузер не умеет сам сохранять файл — пользуйтесь кнопкой «Резервная копия» (лучше Chrome или Edge)", fErr: "Не удалось сохранить файл — нажмите «Резервная копия»",
-    fBad: "Это не файл данных программы или он повреждён — не загружен", fConflict: n => `Файл «${n}» изменён в другом месте.`, fTheirs: "Загрузить из файла", fMine: "Записать мою версию",
+    fBad: "Это не файл данных программы или он повреждён — не загружен", fConflict: n => `Файл «${n}» изменён в другом месте.`, fExists: n => `В файле «${n}» другие данные — файл не изменён. Что оставить?`, fNewer: "Этот файл данных создан более новой версией программы — не загружен и не изменён. Обновите программу (если она открыта по ссылке — Ctrl+F5) и откройте файл снова.", fTheirs: "Загрузить из файла", fMine: "Записать мою версию",
     worker: "Работник", hours: "Часов за месяц", norm: "Норма месяца", rest: "Остаток периода", people: "чел.", daysW: "Дней", night: "Ночные часы", holH: "Праздничные часы",
     none: "✓ Нарушений нет", probs: n => `Нужно исправить: ${n}`,
     off: "Выходной", vac: "Отпуск", sick: "Больничный", unpaid: "Без оплаты", noshow: "Неявка", lgNo: "неявка без причины", fact: "Фактическое время (если отличалось от плана):", reset: "Вернуть плановое время", now: "Сейчас:",
@@ -545,7 +550,7 @@ const closedNow = () => isClosed(D, ui.year, ui.month);
 const wrap = () => JSON.stringify({ app: APP, v: VERSION, saved: stamp, D }, null, 1);
 
 // ---------- хранение ----------
-function idb(mode, fn) { return new Promise(res => { try { const rq = indexedDB.open(APP, 1); rq.onupgradeneeded = () => rq.result.createObjectStore("kv"); rq.onsuccess = () => { const tx = rq.result.transaction("kv", mode), r = fn(tx.objectStore("kv")); tx.oncomplete = () => res(r && r.result); tx.onerror = () => res(null); }; rq.onerror = () => res(null); } catch (e) { res(null); } }); }
+function idb(mode, fn) { return new Promise(res => { try { const rq = indexedDB.open(APP, 1); rq.onupgradeneeded = () => rq.result.createObjectStore("kv"); rq.onsuccess = () => { try { const tx = rq.result.transaction("kv", mode), r = fn(tx.objectStore("kv")); tx.oncomplete = () => res(r && r.result); tx.onerror = () => res(null); tx.onabort = () => res(null); } catch (e) { res(null); } }; rq.onerror = () => res(null); } catch (e) { res(null); } }); }
 async function loadSnaps() { const keys = (await idb("readonly", s => s.getAllKeys())) || []; snaps = keys.filter(k => String(k).startsWith("snap:")).sort().reverse(); }
 async function snapshot(json) {          // состояние перед первым изменением дня; храним 14 дней
   const k = "snap:" + iso(new Date().getFullYear(), new Date().getMonth() + 1, new Date().getDate());
@@ -554,9 +559,15 @@ async function snapshot(json) {          // состояние перед пер
   for (const old of snaps.slice(14)) await idb("readwrite", s => s.delete(old));
   snaps = snaps.slice(0, 14);
 }
-async function writeFile(force) {
+const newerText = text => { try { return fromNewer(JSON.parse(text)); } catch (e) { return false; } };
+async function writeFile(force, sure) {  // sure — пользователь сам выбрал «записать мою версию»
   if (!fh || (fstate !== "ok" && !force)) return;
   try {
+    if (!sure && !hasData(D)) {          // пустыми данными заполненный файл молча не затирается
+      const txt = await (await fh.getFile()).text(), g = parseWrapped(txt);
+      if (newerText(txt)) { fstate = "newer"; renderHeader(); return; }
+      if (g && hasData(g.D)) { fstate = "exists"; renderHeader(); return; }
+    }
     if (!force && lastMod && (await fh.getFile()).lastModified !== lastMod) { fstate = "conflict"; renderHeader(); return; }   // файл изменил кто-то другой
     const w = await fh.createWritable(); await w.write(wrap()); await w.close();       // запись идёт во временный файл и подменяет основной целиком
     lastMod = (await fh.getFile()).lastModified; fstate = "ok"; ftime = new Date().toLocaleTimeString().slice(0, 5);
@@ -574,12 +585,17 @@ function mutate(fn, o) {                 // o: msg — фраза после и�
 }
 function undo() { if (!undoStack.length) return; D = JSON.parse(undoStack.pop()); changed(); closePop(); render(); }
 async function connect(handle, mode) {   // mode: "new" — записать текущее; "open" — взять из файла; "resume" — взять более свежее из двух
-  let got = null;
-  if (mode !== "new") { try { const f = await handle.getFile(); got = parseWrapped(await f.text()); lastMod = f.lastModified; } catch (e) {} if (!got) { fstate = "bad"; render(); return; } }
+  let got = null, text = "";
+  try { const f = await handle.getFile(); text = await f.text(); got = parseWrapped(text); lastMod = f.lastModified; } catch (e) {}
+  if (newerText(text)) { fstate = "newer"; fname = handle.name; render(); return; }          // файл от более новой программы не читаем и не трогаем
+  if (mode !== "new" && !got) { fstate = "bad"; render(); return; }
   fh = handle; fname = handle.name; fstate = "ok";
   await idb("readwrite", s => s.put(handle, "handle"));
-  if (got && (mode === "open" || got.saved >= stamp)) { if (mode === "open") undoStack.push(JSON.stringify(D)); D = got.D; stamp = got.saved; try { localStorage.setItem(KEY, wrap()); } catch (e) {} ftime = new Date().toLocaleTimeString().slice(0, 5); }
-  else await writeFile(true);            // в браузере версия свежее (программу закрыли раньше, чем файл успел записаться)
+  const same = got && JSON.stringify(got.D) === JSON.stringify(D), take = () => { D = got.D; stamp = got.saved; try { localStorage.setItem(KEY, wrap()); } catch (e) {} ftime = new Date().toLocaleTimeString().slice(0, 5); };
+  if (mode === "open") { if (!same) { snapshot(JSON.stringify(D)); undoStack = []; } take(); }   // прежнее состояние — в копии дня; «Отменить» не должно записать его в только что открытый файл
+  else if (got && (same || !hasData(D) || (mode === "resume" && got.saved >= stamp))) take();   // в программе пусто или файл свежее — берём файл
+  else if (got && hasData(got.D)) fstate = "exists";                                          // и там, и тут разные данные — решает пользователь, файл не трогаем
+  else await writeFile(true, true);      // файл новый или пустой — записываем текущее
   render();
 }
 const pickerOpts = { types: [{ description: "JSON", accept: { "application/json": [".json"] } }] };
@@ -588,7 +604,7 @@ async function fileNew() { if (!window.showSaveFilePicker) return backup(); try 
 async function fileRegrant() { try { if ((await fh.requestPermission({ mode: "readwrite" })) === "granted") await connect(fh, "resume"); } catch (e) {} }
 function download(name, text, type) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
 function backup() { download(`novbe-qrafiki-${new Date().toISOString().slice(0, 10)}.json`, wrap(), "application/json"); }
-function loadText(text) { const got = parseWrapped(text); if (!got) { fstate = fh ? fstate : "bad"; setMsg = L().fBad; msgOk = false; render(); return false; } undoStack.push(JSON.stringify(D)); D = got.D; if (fstate === "bad") fstate = "none"; changed(); render(); return true; }
+function loadText(text) { const got = parseWrapped(text); if (!got) { fstate = fh ? fstate : "bad"; setMsg = newerText(text) ? L().fNewer : L().fBad; msgOk = false; render(); return false; } undoStack.push(JSON.stringify(D)); D = got.D; if (fstate === "bad") fstate = "none"; changed(); render(); return true; }
 function loadFallback() { const i = document.createElement("input"); i.type = "file"; i.accept = ".json"; i.onchange = () => { const r = new FileReader(); r.onload = () => loadText(String(r.result)); r.readAsText(i.files[0]); }; i.click(); }
 (async () => {
   await loadSnaps();
@@ -665,10 +681,10 @@ function renderHeader() {
   fs.className = fstate === "ok" ? "ok" : "warn";
   if (fstate === "ok") fs.textContent = t.fSaved(fname, ftime);
   else if (fstate === "ask") fs.innerHTML = `${esc(t.fAsk(fname))} <button class="small primary" id="regrant">${t.fAskBtn}</button>`;
-  else if (fstate === "conflict") fs.innerHTML = `${esc(t.fConflict(fname))} <button class="small primary" id="ftheirs">${t.fTheirs}</button> <button class="small" id="fmine">${t.fMine}</button>`;
-  else fs.textContent = (savedAt && (fstate === "none" || fstate === "noapi") ? t.fLocal(savedAt) : "") + (fstate === "noapi" ? t.fNoApi : fstate === "err" ? t.fErr : fstate === "bad" ? t.fBad : t.fNone);
+  else if (fstate === "conflict" || fstate === "exists") fs.innerHTML = `${esc(fstate === "exists" ? t.fExists(fname) : t.fConflict(fname))} <button class="small primary" id="ftheirs">${t.fTheirs}</button> <button class="small" id="fmine">${t.fMine}</button>`;
+  else fs.textContent = (savedAt && (fstate === "none" || fstate === "noapi") ? t.fLocal(savedAt) : "") + (fstate === "noapi" ? t.fNoApi : fstate === "err" ? t.fErr : fstate === "bad" ? t.fBad : fstate === "newer" ? t.fNewer : t.fNone);
   if ($("regrant")) $("regrant").onclick = fileRegrant;
-  if ($("ftheirs")) { $("ftheirs").onclick = () => connect(fh, "open"); $("fmine").onclick = () => writeFile(true); }
+  if ($("ftheirs")) { $("ftheirs").onclick = () => connect(fh, "open"); $("fmine").onclick = () => writeFile(true, true); }
 }
 
 function render() {
