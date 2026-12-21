@@ -120,7 +120,13 @@
       ok("баланс: столбец «Осталось от нормы года» — норма года минус отработанное", /Осталось от нормы года/.test($("balT").textContent) && b.left === r2(b.yearNorm - b.hours) && b.left > 0 && last.textContent === num(b.left) && row[row.length - 1] === num(b.left) && balRows()[0].length === row.length);
       const n0 = b.yearNorm; setCell(D.staff[0].id, "2026-07-06", { a: "D" }); setCell(D.staff[0].id, "2026-07-07", { a: "M" }); ui.view = "bal"; render(); const b2 = yearBalance(D, D.staff[0], 2026), dc = document.querySelector("#balT tbody tr:not(.group) td:nth-last-child(2)");
       ok("баланс: столбец «Вычтено из нормы» — часы, дни по видам и расшифровка в подсказке", /Вычтено из нормы/.test($("balT").textContent) && b2.ded.hours === b.ded.hours + 16 && b2.ded.by.D.days === 1 && b2.ded.by.M.days === b.ded.by.M.days + 1 && b2.yearNorm === r2(n0 - 16) && dc.textContent === `${num(b2.ded.hours)}ОТ ${b2.ded.by.M.days} · Д 1` && /Отпуск: \d+ дн\., \d+ ч/.test(dc.title) && /Другое \(со средним заработком\): 1 дн\., 8 ч/.test(dc.title) && /норма без вычетов 1922 → норма работника/.test(dc.title) && balRows()[1][balRows()[1].length - 2] === num(b2.ded.hours));
-      $("undo").click(); $("undo").click(); ui.view = "plan"; render(); }
+      ok("баланс: столбец «Норма работника за год» — норма после вычетов", /Норма работника за год/.test($("balT").textContent) && document.querySelector("#balT tbody tr:not(.group) td:nth-last-child(3)").textContent === num(b2.yearNorm) && b2.left === r2(b2.yearNorm - b2.hours) && balRows()[1][balRows()[1].length - 3] === num(b2.yearNorm));
+      $("undo").click(); $("undo").click(); ui.view = "plan"; render();
+      const c0 = cur, s0 = sel, kd = k => document.dispatchEvent(new KeyboardEvent("keydown", { key: k })), mk = `${ui.year}-${String(ui.month).padStart(2, "0")}`; cur = null; sel = null; render(); kd("m");
+      const none = cur === null; kd("ArrowDown"); const first = cur && cur.id === rowOrder()[0] && cur.ds.slice(0, 7) === mk && !!document.querySelector("td.day.cur"), d1 = cur && cur.ds; kd("ArrowLeft"); kd("ArrowRight");
+      ok("курсор ставится стрелкой без мыши; буква без курсора ничего не ставит", none && first && cur.ds === d1);
+      const m0 = ui.month, id0 = cur.id; $("next").click(); const kept = cur && cur.id === id0 && ui.month !== m0; $("prev").click(); ok("при смене месяца курсор остаётся на том же работнике", kept && cur.id === id0 && ui.month === m0);
+      cur = c0; sel = s0; render(); }
     showUpdate("99.0.0"); const upShown = $("upd").style.display === "block" && /Вышла новая версия программы — 99\.0\.0/.test($("upd").textContent) && !!$("upd").querySelector("a, button"); showUpdate(BUILD.split(" ")[0]);
     ok("сообщение о новой версии: показывается, только если версия новее", upShown && $("upd").style.display === "none");
     // ---- файл данных: заполненный файл нельзя молча затереть
