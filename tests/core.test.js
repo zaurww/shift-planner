@@ -215,3 +215,10 @@ test("баланс за год: часы и разница с нормой по 
   assert.strictEqual(b.months[11].hours, dec.hours); assert.strictEqual(b.hours, c.r2(8 + dec.hours)); assert.strictEqual(b.norm, c.r2(nov.norm + dec.norm)); assert.strictEqual(b.diff, c.r2(b.hours - b.norm));
   c.closeMonth(D, 2026, 11); D.staff[0].rate = 0.5; assert.strictEqual(c.yearBalance(D, w, 2026).months[10].norm, nov.norm);   // закрытый месяц не пересчитывается
 });
+test("баланс: остаток от нормы года", () => {
+  const D = base(), w = D.staff[0]; put(D, 1, "2026-11-09", "1"); put(D, 1, "2026-12-01", "1"); D.cells["1|2026-03-02"] = { a: "M" };
+  const b = c.yearBalance(D, w, 2026); assert.strictEqual(b.yearNorm, 1922 - 8); assert.strictEqual(b.hours, 16); assert.strictEqual(b.left, 1922 - 8 - 16);
+  w.hire = "2026-07-01"; assert.strictEqual(c.yearBalance(D, w, 2026).yearNorm, 184 + 168 + 176 + 176 + 152 + 175);
+  w.hire = ""; for (let m = 1; m <= 12; m++) for (let d = 1; d <= c.mdays(2026, m); d++) if (!D.cells["1|" + c.iso(2026, m, d)]) put(D, 1, c.iso(2026, m, d), "1");
+  assert.ok(c.yearBalance(D, w, 2026).left < 0);                                                                     // переработка за год — остаток отрицательный
+});

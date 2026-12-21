@@ -105,6 +105,8 @@
     $("undo").click(); ok("вставка списка отменяется одним шагом", D.staff.length === 1);
     $("pasteW").value = " \n"; $("pasteB").click(); ok("пустой список отклонён", D.staff.length === 1 && note(/Список пуст/));
     for (let i = 0; i < 40 && !(await idb("readonly", st => st.getAllKeys()) || []).length; i++) await new Promise(r => setTimeout(r, 50)); snaps = []; await loadSnaps(); ok("копия дня создана", snaps.length === 1);
+    { ui.view = "bal"; ui.year = 2026; render(); const b = yearBalance(D, D.staff[0], 2026), row = balRows()[1], last = document.querySelector("#balT tbody tr:not(.group) td:last-child");
+      ok("баланс: столбец «Осталось от нормы года» — норма года минус отработанное", /Осталось от нормы года/.test($("balT").textContent) && b.left === r2(b.yearNorm - b.hours) && b.left > 0 && last.textContent === num(b.left) && row[row.length - 1] === num(b.left) && balRows()[0].length === row.length); ui.view = "plan"; render(); }
     // ---- файл данных: заполненный файл нельзя молча затереть
     {
       const mine = JSON.stringify(D), mineStamp = stamp, full = wrap(), fake = text => { const f = { name: "test.json", text, writes: 0, getFile: async () => ({ text: async () => f.text, lastModified: f.writes }), createWritable: async () => ({ write: async x => { f.text = x; f.writes++; }, close: async () => {} }) }; return f; };

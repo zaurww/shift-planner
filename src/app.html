@@ -125,7 +125,7 @@ const CALENDARS = __CALENDARS__;
 // ---------- тексты ----------
 const T = {
   az: { title: "Növbə qrafiki", months: ["Yanvar","Fevral","Mart","Aprel","May","İyun","İyul","Avqust","Sentyabr","Oktyabr","Noyabr","Dekabr"], wd: ["B","B.e","Ç.a","Ç","C.a","C","Ş"],
-    vplan: "Qrafik", ver: "versiya", vbal: "Balans", balQ: "Ada görə axtarış", balTotal: "İl üzrə cəmi", balNone: "Heç kim tapılmadı.", balTitle: (o, y) => `${o} — Aylar üzrə işlənmiş saatlar: ${y}-ci il`, balHint: "Xanada — ay ərzində faktiki işlənmiş saatlar; altında — norma ilə fərq: «+» — normadan çox, «−» — normadan az. Növbə qoyulmamış ay yekuna daxil edilmir. Siçanı xananın üzərinə gətirin — ayın normasını görəcəksiniz.", vhours: "Tabel", vpay: "Əməkhaqqı üçün", vset: "Sazlamalar", vhelp: "Kömək",
+    vplan: "Qrafik", ver: "versiya", vbal: "Balans", balQ: "Ada görə axtarış", balTotal: "İl üzrə cəmi", balLeft: "İllik normadan qalıb", balLeftTip: (n, h) => `illik norma ${n}, işlənib ${h}`, balNone: "Heç kim tapılmadı.", balTitle: (o, y) => `${o} — Aylar üzrə işlənmiş saatlar: ${y}-ci il`, balHint: "Xanada — ay ərzində faktiki işlənmiş saatlar; altında — norma ilə fərq: «+» — normadan çox, «−» — normadan az. Növbə qoyulmamış ay yekuna daxil edilmir. «İllik normadan qalıb» — işçinin bütün il üzrə norması ilə il ərzində işlənmiş saatların fərqi. Siçanı xananın üzərinə gətirin — ayın normasını görəcəksiniz.", vhours: "Tabel", vpay: "Əməkhaqqı üçün", vset: "Sazlamalar", vhelp: "Kömək",
     undo: "↶ Geri al", fopen: "Məlumat faylını aç", fnew: "Məlumat faylı yarat", copy: "Ehtiyat nüsxə", csv: "Excel üçün yüklə", print: "Çap", lang: "Русский",
     lock: "🔓 Ayı bağla", unlock: "🔒 Ay bağlıdır — aç", lockQ: mn => `${mn} ayı bağlansın? Növbələr və yekunlar dəyişikliklərdən qorunacaq.`, lockQV: (mn, n) => `${mn} ayında ${n} pozuntu qalıb. Yenə də bağlansın?`, unlockQ: mn => `${mn} ayı açılsın? Yekunlar cari sazlamalarla yenidən hesablanacaq.`,
     closedNote: "Ay bağlıdır: dəyişiklik etmək olmaz. Düzəliş üçün yuxarıdakı «Ay bağlıdır — aç» düyməsini basın.", yes: "Bəli", no: "Xeyr",
@@ -170,7 +170,7 @@ const T = {
            ["Məlumatın saxlanması", ["Bir dəfə «Məlumat faylı yarat» düyməsini basın və faylı seçdiyiniz qovluqda saxlayın (məsələn, OneDrive). Bundan sonra hər dəyişiklik həmin fayla özü yazılır.", "Proqramı yenidən açanda «Faylı qoş» düyməsi görünərsə, onu basın.", "Başqa kompüterdə işləmək üçün məlumat faylını ora köçürün və «Məlumat faylını aç» basın.", "Eyni məlumat faylı ilə eyni vaxtda yalnız bir nəfər işləməlidir.", "Səhv etdinizsə: «Geri al» (Ctrl+Z); köhnə vəziyyət — «Sazlamalar» → «Günlük ehtiyat nüsxələr»."]],
            ["Yeni işçi, yeni növbə", ["«Sazlamalar» bölməsində işçiləri, növbələri və iş yerlərini dəyişmək olar.", "İşçilər çoxdursa, siyahını Excel-dən kopyalayıb «Sazlamalar» → «İşçilər» bölməsinə yapışdırın.", "İşdən çıxan işçini silməyin — işdən çıxma tarixini yazın."]]] },
   ru: { title: "График смен", months: ["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"], wd: ["Вс","Пн","Вт","Ср","Чт","Пт","Сб"],
-    vplan: "График", ver: "версия", vbal: "Баланс", balQ: "Поиск по имени", balTotal: "Итого за год", balNone: "Никого не найдено.", balTitle: (o, y) => `${o} — Отработанные часы по месяцам: ${y} год`, balHint: "В ячейке — сколько часов фактически отработано за месяц; ниже — разница с нормой: «+» — больше нормы, «−» — меньше. Месяц без смен в итог не входит. Наведите мышь на ячейку — увидите норму месяца.", vhours: "Табель", vpay: "Для зарплаты", vset: "Настройки", vhelp: "Справка",
+    vplan: "График", ver: "версия", vbal: "Баланс", balQ: "Поиск по имени", balTotal: "Итого за год", balLeft: "Осталось от нормы года", balLeftTip: (n, h) => `норма года ${n}, отработано ${h}`, balNone: "Никого не найдено.", balTitle: (o, y) => `${o} — Отработанные часы по месяцам: ${y} год`, balHint: "В ячейке — сколько часов фактически отработано за месяц; ниже — разница с нормой: «+» — больше нормы, «−» — меньше. Месяц без смен в итог не входит. «Осталось от нормы года» — норма работника за весь год минус отработанные за год часы. Наведите мышь на ячейку — увидите норму месяца.", vhours: "Табель", vpay: "Для зарплаты", vset: "Настройки", vhelp: "Справка",
     undo: "↶ Отменить", fopen: "Открыть файл данных", fnew: "Создать файл данных", copy: "Резервная копия", csv: "Скачать для Excel", print: "Печать", lang: "Azərbaycanca",
     lock: "🔓 Закрыть месяц", unlock: "🔒 Месяц закрыт — открыть", lockQ: mn => `Закрыть ${mn}? Смены и итоги будут защищены от изменений.`, lockQV: (mn, n) => `В месяце ${mn} осталось нарушений: ${n}. Всё равно закрыть?`, unlockQ: mn => `Открыть ${mn}? Итоги будут пересчитаны по текущим настройкам.`,
     closedNote: "Месяц закрыт: изменения запрещены. Чтобы исправить, нажмите вверху «Месяц закрыт — открыть».", yes: "Да", no: "Нет",
@@ -443,17 +443,17 @@ const sign = x => x > 0 ? "+" + num(x) : x < 0 ? "−" + num(-x) : "0";
 function balTable() {
   const t = L(), y = ui.year, teams = balTeams(); if (!teams.length) return `<div class="card">${t.balNone}</div>`;
   const diff = x => `<small class="${x > 0 ? "plus" : ""}">${sign(x)}</small>`;
-  let h = `<div class="wrap"><table><thead><tr><th class="name">${t.worker}</th>${t.months.map(x => `<th>${x}</th>`).join("")}<th>${t.balTotal}</th></tr></thead><tbody>`;
+  let h = `<div class="wrap"><table><thead><tr><th class="name">${t.worker}</th>${t.months.map(x => `<th>${x}</th>`).join("")}<th>${t.balTotal}</th><th>${t.balLeft}</th></tr></thead><tbody>`;
   for (const g of teams) {
-    h += `<tr class="group"><td class="name">${esc(g.name)}</td><td colspan="13"></td></tr>`;
+    h += `<tr class="group"><td class="name">${esc(g.name)}</td><td colspan="14"></td></tr>`;
     for (const w of g.team) { const b = yearBalance(D, w, y);
-      h += `<tr><td class="name">${esc(w.name)}<small>${esc(w.pos)}</small></td>${b.months.map((s, i) => `<td class="bal"${s.norm || s.hours ? ` title="${esc(t.restTip(mlow(i + 1), num(s.norm), num(s.hours)))}"` : ""}>${s.diff === null ? "" : num(s.hours) + diff(s.diff)}</td>`).join("")}<td class="bal tot">${num(b.hours)}${diff(b.diff)}</td></tr>`; }
+      h += `<tr><td class="name">${esc(w.name)}<small>${esc(w.pos)}</small></td>${b.months.map((s, i) => `<td class="bal"${s.norm || s.hours ? ` title="${esc(t.restTip(mlow(i + 1), num(s.norm), num(s.hours)))}"` : ""}>${s.diff === null ? "" : num(s.hours) + diff(s.diff)}</td>`).join("")}<td class="bal tot">${num(b.hours)}${diff(b.diff)}</td><td class="bal tot" title="${esc(t.balLeftTip(num(b.yearNorm), num(b.hours)))}"${b.left < 0 ? ` style="color:var(--badink)"` : ""}>${b.left < 0 ? "−" + num(-b.left) : num(b.left)}</td></tr>`; }
   }
   return h + "</tbody></table></div>";
 }
 function balRows() {
-  const t = L(), rows = [[t.worker, t.sOutlet, ...t.months, t.balTotal, t.norm]];
-  for (const g of balTeams()) for (const w of g.team) { const b = yearBalance(D, w, ui.year); rows.push([w.name, g.name, ...b.months.map(s => s.diff === null ? "" : num(s.hours)), num(b.hours), num(b.norm)]); }
+  const t = L(), rows = [[t.worker, t.sOutlet, ...t.months, t.balTotal, t.norm, t.balLeft]];
+  for (const g of balTeams()) for (const w of g.team) { const b = yearBalance(D, w, ui.year); rows.push([w.name, g.name, ...b.months.map(s => s.diff === null ? "" : num(s.hours)), num(b.hours), num(b.norm), num(b.left)]); }
   return rows;
 }
 function payRows() {

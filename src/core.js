@@ -94,9 +94,9 @@ function periodStat(D, w, y, m) {        // учётный период, в ко
   return { hours: r2(hours), norm: r2(norm), rest: r2(norm - hours), holOver: r2(holOver) };
 }
 function yearBalance(D, w, y) {          // страница «Баланс»: по месяцам года — часы, норма и разница с нормой; месяц без единой смены и неявки ещё не заполнен и в итог не входит
-  const months = []; let hours = 0, norm = 0;
-  for (let m = 1; m <= 12; m++) { const s = monthStat(D, w, y, m), on = s.days > 0 || s.hours > 0 || s.miss > 0; months.push({ hours: s.hours, norm: s.norm, diff: on ? r2(s.hours - s.norm) : null }); if (on) { hours += s.hours; norm += s.norm; } }
-  return { months, hours: r2(hours), norm: r2(norm), diff: r2(hours - norm) };
+  const months = []; let hours = 0, norm = 0, yearNorm = 0;
+  for (let m = 1; m <= 12; m++) { const s = monthStat(D, w, y, m), on = s.days > 0 || s.hours > 0 || s.miss > 0; months.push({ hours: s.hours, norm: s.norm, diff: on ? r2(s.hours - s.norm) : null }); yearNorm += s.norm; if (on) { hours += s.hours; norm += s.norm; } }
+  return { months, hours: r2(hours), norm: r2(norm), diff: r2(hours - norm), yearNorm: r2(yearNorm), left: r2(yearNorm - hours) };   // yearNorm — личная норма всего года, left — сколько от неё осталось
 }
 function overtime(D, w, y, m) {          // сверхурочные к оплате: в последнем месяце периода или в месяце увольнения; иначе null
   const settle = w.leave ? w.leave.slice(0, 7) === mkey(y, m) : m % (Number(D.period) || 3) === 0;
