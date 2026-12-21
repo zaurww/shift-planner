@@ -1,7 +1,7 @@
 "use strict";
 // Расчётное ядро: только чистые функции, без экрана и без хранения. Встраивается в программу сборкой и подключается тестами (Node).
 // Правила расчёта и их правовое основание — docs/calculation.md. Формат данных — docs/data-format.md.
-const VERSION = 4;
+const VERSION = 5;
 const pad = n => String(n).padStart(2, "0");
 const iso = (y, m, d) => `${y}-${pad(m)}-${pad(d)}`;
 const mdays = (y, m) => new Date(y, m, 0).getDate();
@@ -15,8 +15,8 @@ function parseTime(v) {                  // время, набранное ру�
 }
 function isDate(s) { if (typeof s !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false; const [y, m, d] = s.split("-").map(Number); return m >= 1 && m <= 12 && d >= 1 && d <= mdays(y, m); }
 function addDays(ds, by) { const [y, m, d] = ds.split("-").map(Number); const t = new Date(y, m - 1, d + by); return iso(t.getFullYear(), t.getMonth() + 1, t.getDate()); }
-const ABS = ["M", "X", "O", "N"];        // отпуск, больничный, без оплаты, неявка без причины
-const ABS_NORM = ["M", "X", "O"];        // отсутствия, уменьшающие норму; неявка без причины норму не уменьшает (docs/calculation.md)
+const ABS = ["M", "X", "O", "D", "N"];   // отпуск, больничный, без оплаты, другое освобождение с сохранением среднего заработка, неявка без причины
+const ABS_NORM = ["M", "X", "O", "D"];        // отсутствия, уменьшающие норму; неявка без причины норму не уменьшает (docs/calculation.md)
 const PERIODS = [1, 3, 6, 12];
 
 // ---------- календарь ----------
@@ -46,7 +46,7 @@ const workOf = (D, id, ds) => work(cellOf(D, id, ds));
 const inStaff = (w, ds) => (!w.hire || ds >= w.hire) && (!w.leave || ds <= w.leave);
 const nightOf = wk => Math.max(0, Math.min(wk.end, 30) - Math.max(wk.start, 22)) + Math.max(0, Math.min(wk.end, 6) - wk.start);
 function restBefore(D, id, ds, wk) { const p = workOf(D, id, addDays(ds, -1)); return p ? r2(wk.start + 24 - p.end) : null; }
-const ABS_KEYS = { m: "M", x: "X", "ö": "O", o: "O", i: "N", "ı": "N", g: "N", "о": "M", "м": "M", "б": "X", "х": "X", "а": "O", "н": "N" };
+const ABS_KEYS = { m: "M", x: "X", "ö": "O", o: "O", i: "N", "ı": "N", g: "N", d: "D", "д": "D", "о": "M", "м": "M", "б": "X", "х": "X", "а": "O", "н": "N" };
 const absKey = key => ABS_KEYS[String(key).toLocaleLowerCase("az")] || null;   // клавиша отсутствия в графике: M, X, Ö, İ (или О, Б, А, Н в русской раскладке) → код отсутствия
 function earliestStart(D, id, ds) {      // с какого часа сегодня можно начинать после вчерашней смены (по её фактическому концу); null — когда угодно; 24 и больше — сегодня нельзя
   const p = workOf(D, id, addDays(ds, -1)); if (!p) return null;
@@ -99,10 +99,21 @@ function periodStat(D, w, y, m) {        // учётный период, в ко
   for (const mm of periodMonths(D, m)) { const s = monthStat(D, w, y, mm); hours += s.hours; norm += s.norm; holOver += Math.min(s.hol, Math.max(0, s.hours - s.norm)); }
   return { hours: r2(hours), norm: r2(norm), rest: r2(norm - hours), holOver: r2(holOver) };
 }
+function deducted(D, w, y) {             // что вычтено из нормы года: по видам отсутствия — дни и часы по производственному календарю; out — часы дней вне штата; miss — дни неявки (норму не уменьшают)
+  const by = {}, rate = Number(w.rate) || 1, week = Number(w.week) || 40; let hours = 0, out = 0, miss = 0; for (const a of ABS_NORM) by[a] = { days: 0, hours: 0 };
+  for (let m = 1; m <= 12; m++) for (let d = 1; d <= mdays(y, m); d++) {
+    const ds = iso(y, m, d), c = cellOf(D, w.id, ds), n = calNorm(D, ds, week) * rate;
+    if (!inStaff(w, ds)) { out += n; continue; }
+    if (c && c.a === "N") miss++;
+    if (c && ABS_NORM.includes(c.a)) { by[c.a].days++; by[c.a].hours += n; hours += n; }
+  }
+  for (const a of ABS_NORM) by[a].hours = r2(by[a].hours);
+  return { by, hours: r2(hours), out: r2(out), miss };
+}
 function yearBalance(D, w, y) {          // страница «Баланс»: по месяцам года — часы, норма и разница с нормой; месяц без единой смены и неявки ещё не заполнен и в итог не входит
   const months = []; let hours = 0, norm = 0, yearNorm = 0;
   for (let m = 1; m <= 12; m++) { const s = monthStat(D, w, y, m), on = s.days > 0 || s.hours > 0 || s.miss > 0; months.push({ hours: s.hours, norm: s.norm, diff: on ? r2(s.hours - s.norm) : null }); yearNorm += s.norm; if (on) { hours += s.hours; norm += s.norm; } }
-  return { months, hours: r2(hours), norm: r2(norm), diff: r2(hours - norm), yearNorm: r2(yearNorm), left: r2(yearNorm - hours) };   // yearNorm — личная норма всего года, left — сколько от неё осталось
+  return { months, hours: r2(hours), norm: r2(norm), diff: r2(hours - norm), yearNorm: r2(yearNorm), left: r2(yearNorm - hours), ded: deducted(D, w, y) };   // yearNorm — личная норма всего года, left — сколько от неё осталось
 }
 function overtime(D, w, y, m) {          // сверхурочные к оплате: в последнем месяце периода или в месяце увольнения; иначе null
   const settle = w.leave ? w.leave.slice(0, 7) === mkey(y, m) : m % (Number(D.period) || 3) === 0;
@@ -299,12 +310,13 @@ function migrate(raw) {                  // принимает содержим�
     const cells = {};
     for (const [k, c] of Object.entries(D.cells)) {
       if (!c || c.c == null || c.c === "") continue;
-      if (ABS_NORM.includes(c.c)) { cells[k] = { a: c.c }; continue; }
+      if (["M", "X", "O"].includes(c.c)) { cells[k] = { a: c.c }; continue; }   // только отсутствия, которые были в версии 1
       const sh = D.shifts.find(x => String(x.code).toLowerCase() === String(c.c).toLowerCase()); if (!sh) continue;
       const n = makeCell(sh); if (c.s) n.s = c.s; if (c.e) n.e = c.e; cells[k] = n;
     }
     D.cells = cells;
   }
+  // версия 4 → 5: добавлено отсутствие «D» (другое освобождение с сохранением среднего заработка, норму уменьшает); прежние данные не меняются
   // версия 3 → 4: добавлено отсутствие «N» (неявка без причины); прежние данные не меняются, номер повышен, чтобы старая программа такой файл не открывала
   // версия 2 → 3: добавлен код проверяющего (lock); в старых файлах его нет — подставляется «не задан» ниже, остальное без изменений
   const base = emptyData();
@@ -337,4 +349,4 @@ function validate(D) {                   // список нарушений це
   return e;
 }
 
-if (typeof module !== "undefined") module.exports = { absKey, earliestStart, newerVersion, hasData, fromNewer, yearBalance, ABS_NORM, parseTime, parseDate, pasteStaff, STAFF_COLS, planOf, repeatDays, copyMonth, sha256, hmac, checkCode, lockKey, codeKey, monthSig, verifyLock, setLock, keepLocked, VERSION, ABS, PERIODS, pad, iso, mdays, r2, hm, fmtT, isTime, isDate, addDays, dayType, isHoliday, calNorm, yearNorm, makeCell, work, cellOf, workOf, inStaff, nightOf, restBefore, violations, mkey, isClosed, monthStatLive, monthStat, closeMonth, openMonth, periodMonths, periodStat, overtime, normName, checkGeneral, checkShift, checkOutlet, checkWorker, parseDm, workerHasData, emptyData, migrate, validate };
+if (typeof module !== "undefined") module.exports = { deducted, absKey, earliestStart, newerVersion, hasData, fromNewer, yearBalance, ABS_NORM, parseTime, parseDate, pasteStaff, STAFF_COLS, planOf, repeatDays, copyMonth, sha256, hmac, checkCode, lockKey, codeKey, monthSig, verifyLock, setLock, keepLocked, VERSION, ABS, PERIODS, pad, iso, mdays, r2, hm, fmtT, isTime, isDate, addDays, dayType, isHoliday, calNorm, yearNorm, makeCell, work, cellOf, workOf, inStaff, nightOf, restBefore, violations, mkey, isClosed, monthStatLive, monthStat, closeMonth, openMonth, periodMonths, periodStat, overtime, normName, checkGeneral, checkShift, checkOutlet, checkWorker, parseDm, workerHasData, emptyData, migrate, validate };
