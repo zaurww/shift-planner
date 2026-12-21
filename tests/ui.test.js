@@ -32,6 +32,9 @@
     b1.click(); ok("красная ячейка и причина в списке", cell(2).classList.contains("bad") && /7,5/.test($("problems").textContent));
     $("undo").click(); ok("отмена", cell(2).textContent === "" && !/7,5/.test($("problems").textContent));
     cur = { id: w.id, ds: "2026-12-03" }; render(); document.dispatchEvent(new KeyboardEvent("keydown", { key: "2" })); ok("ввод с клавиатуры и переход вправо", cell(3).textContent === "2" && cur.ds === "2026-12-04");
+    { const kd = k => document.dispatchEvent(new KeyboardEvent("keydown", { key: k })); cur = { id: w.id, ds: "2026-12-05" }; render(); kd("m"); kd("İ"); kd("б");
+      ok("отсутствия с клавиатуры: M, İ и русская Б ставятся и курсор идёт вправо", D.cells["1|2026-12-05"].a === "M" && D.cells["1|2026-12-06"].a === "N" && D.cells["1|2026-12-07"].a === "X" && cur.ds === "2026-12-08" && cell(6).textContent === "НН");
+      for (const d of ["05", "06", "07"]) { cur = { id: w.id, ds: "2026-12-" + d }; kd("Delete"); } }
     cell(3).click(); $("fe").value = "25"; $("fe").onchange(); ok("неверное фактическое время отклонено с фразой", !D.cells[w.id + "|2026-12-03"].e && /24-часовом/.test($("fx").textContent));
     $("fe").value = "19"; $("fe").onchange(); ok("фактическое время: 10,5 ч и метка", cell(3).classList.contains("fact") && monthStat(D, w, 2026, 12).hours === 18.5);
     cell(7).click(); $("pop").querySelector('button[data-a="M"]').click(); ok("отпуск уменьшает норму", cell(7).classList.contains("abs") && monthStat(D, w, 2026, 12).norm === 167);

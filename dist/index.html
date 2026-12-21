@@ -121,7 +121,7 @@
 <div id="pop"></div>
 <script>
 window.onerror = function (m, s, l) { var e = document.getElementById("err"); e.style.display = "block"; e.textContent = "JSERR: " + m + " (" + l + ")"; };
-const BUILD = "1.5.2 (6c8915bd)";
+const BUILD = "1.5.3 (6a9078e2)";
 const CALENDARS = {"2026": {"check": 1922, "hol": ["01-01", "01-02", "03-08", "03-20", "03-21", "03-22", "03-23", "03-24", "05-09", "05-27", "05-28", "06-15", "06-26", "11-08", "11-09", "12-31"], "mourn": ["01-20"], "off": ["03-09", "03-25", "03-26", "03-27", "03-30", "05-11", "05-29", "11-10"]}};
 "use strict";
 // Расчётное ядро: только чистые функции, без экрана и без хранения. Встраивается в программу сборкой и подключается тестами (Node).
@@ -171,6 +171,8 @@ const workOf = (D, id, ds) => work(cellOf(D, id, ds));
 const inStaff = (w, ds) => (!w.hire || ds >= w.hire) && (!w.leave || ds <= w.leave);
 const nightOf = wk => Math.max(0, Math.min(wk.end, 30) - Math.max(wk.start, 22)) + Math.max(0, Math.min(wk.end, 6) - wk.start);
 function restBefore(D, id, ds, wk) { const p = workOf(D, id, addDays(ds, -1)); return p ? r2(wk.start + 24 - p.end) : null; }
+const ABS_KEYS = { m: "M", x: "X", "ö": "O", o: "O", i: "N", "ı": "N", g: "N", "о": "M", "м": "M", "б": "X", "х": "X", "а": "O", "н": "N" };
+const absKey = key => ABS_KEYS[String(key).toLocaleLowerCase("az")] || null;   // клавиша отсутствия в графике: M, X, Ö, İ (или О, Б, А, Н в русской раскладке) → код отсутствия
 function earliestStart(D, id, ds) {      // с какого часа сегодня можно начинать после вчерашней смены (по её фактическому концу); null — когда угодно; 24 и больше — сегодня нельзя
   const p = workOf(D, id, addDays(ds, -1)); if (!p) return null;
   const h = r2(p.end + D.minRest - 24); return h > 0 ? h : null;
@@ -460,7 +462,7 @@ function validate(D) {                   // список нарушений це
   return e;
 }
 
-if (typeof module !== "undefined") module.exports = { earliestStart, newerVersion, hasData, fromNewer, yearBalance, ABS_NORM, parseTime, parseDate, pasteStaff, STAFF_COLS, planOf, repeatDays, copyMonth, sha256, hmac, checkCode, lockKey, codeKey, monthSig, verifyLock, setLock, keepLocked, VERSION, ABS, PERIODS, pad, iso, mdays, r2, hm, fmtT, isTime, isDate, addDays, dayType, isHoliday, calNorm, yearNorm, makeCell, work, cellOf, workOf, inStaff, nightOf, restBefore, violations, mkey, isClosed, monthStatLive, monthStat, closeMonth, openMonth, periodMonths, periodStat, overtime, normName, checkGeneral, checkShift, checkOutlet, checkWorker, parseDm, workerHasData, emptyData, migrate, validate };
+if (typeof module !== "undefined") module.exports = { absKey, earliestStart, newerVersion, hasData, fromNewer, yearBalance, ABS_NORM, parseTime, parseDate, pasteStaff, STAFF_COLS, planOf, repeatDays, copyMonth, sha256, hmac, checkCode, lockKey, codeKey, monthSig, verifyLock, setLock, keepLocked, VERSION, ABS, PERIODS, pad, iso, mdays, r2, hm, fmtT, isTime, isDate, addDays, dayType, isHoliday, calNorm, yearNorm, makeCell, work, cellOf, workOf, inStaff, nightOf, restBefore, violations, mkey, isClosed, monthStatLive, monthStat, closeMonth, openMonth, periodMonths, periodStat, overtime, normName, checkGeneral, checkShift, checkOutlet, checkWorker, parseDm, workerHasData, emptyData, migrate, validate };
 
 
 // ---------- тексты ----------
@@ -491,7 +493,7 @@ const T = {
     pLow: (o, k, mn) => `<b>${o}</b>: ${k} gündə işçi sayı minimumdan (${mn}) azdır — yuxarıdakı qırmızı rəqəmlərə baxın.`,
     noCal: y => `${y}-ci ilin istehsalat təqvimi daxil edilməyib: bayramlar nəzərə alınmır, normalar səhv ola bilər. «Sazlamalar» → «İstehsalat təqvimi».`,
     lgBad: "pozuntu (səbəbi yuxarıda yazılıb)", lgWe: "istirahət günü", lgHol: "bayram günü", lgAbs: "məzuniyyət / xəstəlik", lgFact: "faktiki vaxt plandan fərqlidir", lgOld: "növbənin vaxtı sonradan «Sazlamalar»da dəyişdirilib", tipFact: v => `faktiki: ${v}`, tipOld: v => `indi «Sazlamalar»da: ${v}`, tipGone: "belə növbə «Sazlamalar»da artıq yoxdur", lgOut: "işçi ştatda deyil",
-    hint: "Xanaya klikləyin və növbəni seçin. Klaviatura: növbənin kodu — növbəni yazır və sağa keçir, Delete — istirahət günü, oxlar — hərəkət, Enter — seçim pəncərəsi, Ctrl+Z — geri al. Bir neçə xana: siçanın düyməsini basılı saxlayıb çəkin və ya Shift+oxlar — növbə hamısına birdən qoyulur. Siçanı «Dövrün qalığı» rəqəminin üzərinə gətirin — aylar üzrə norma və saatları görəcəksiniz.", restTip: (m, n, h) => `${m}: norma ${n}, saat ${h}`,
+    hint: "Xanaya klikləyin və növbəni seçin. Klaviatura: növbənin kodu — növbəni yazır və sağa keçir, M, X, Ö, İ — məzuniyyət, xəstəlik, ödənişsiz gün, işə gəlməmə, Delete — istirahət günü, oxlar — hərəkət, Enter — seçim pəncərəsi, Ctrl+Z — geri al. Bir neçə xana: siçanın düyməsini basılı saxlayıb çəkin və ya Shift+oxlar — növbə hamısına birdən qoyulur. Siçanı «Dövrün qalığı» rəqəminin üzərinə gətirin — aylar üzrə norma və saatları görəcəksiniz.", restTip: (m, n, h) => `${m}: norma ${n}, saat ${h}`,
     pay: ["Ayın norması", "İşlənib", "Normaya nisbətən", "Gecə saatları", "Bayram saatları", "onlardan norma daxilində", "onlardan normadan artıq", "Dövrün norması", "Dövr üzrə saat", "Dövr normasından artıq", "İş vaxtından artıq iş (ödənilməli)", "İşə gəlməmə günləri"],
     payNote: "Aylıq vəzifə maaşı tam ödənilir. Bayram saatları: aylıq norma daxilində — maaşdan əlavə bir saatlıq maaş, normadan artıq — iki saatlıq maaş (ƏM 164.1). İş vaxtından artıq iş yalnız uçot dövrünün son ayında və ya işdən çıxma ayında hesablanır (ƏM 165.1); artıq ikiqat ödənilmiş bayram saatları ondan çıxılır — bu qayda əmək müqaviləsində yazılmalıdır.",
     tabelTitle: (o, mn, y) => `${o} — İş vaxtının uçotu tabeli: ${mn} ${y}-ci il`, planTitle: (o, mn, y) => `${o} — Növbə qrafiki: ${mn} ${y}-ci il`, sign: "Tərtib etdi: ____________________          Rəhbər: ____________________",
@@ -537,7 +539,7 @@ const T = {
     pLow: (o, k, mn) => `<b>${o}</b>: в ${k} дн. людей меньше минимума (${mn}) — см. красные числа в строке точки.`,
     noCal: y => `Производственный календарь ${y} года не внесён: праздники не учитываются, нормы могут быть неверными. «Настройки» → «Производственный календарь».`,
     lgBad: "нарушение (причина написана вверху)", lgWe: "выходной", lgHol: "праздник", lgAbs: "отпуск / больничный", lgFact: "фактическое время отличается от плана", lgOld: "время смены с тех пор изменено в «Настройках»", tipFact: v => `фактически: ${v}`, tipOld: v => `сейчас в «Настройках»: ${v}`, tipGone: "такой смены в «Настройках» уже нет", lgOut: "работник не в штате",
-    hint: "Щёлкните по ячейке и выберите смену. С клавиатуры: код смены — ставит смену и переходит вправо, Delete — выходной, стрелки — переход, Enter — окно выбора, Ctrl+Z — отменить. Несколько ячеек: проведите мышью с нажатой кнопкой или Shift+стрелки — смена ставится во все сразу. Наведите мышь на число «Остаток периода» — увидите норму и часы по месяцам.", restTip: (m, n, h) => `${m}: норма ${n}, часы ${h}`,
+    hint: "Щёлкните по ячейке и выберите смену. С клавиатуры: код смены — ставит смену и переходит вправо, О, Б, А, Н (или M, X, Ö, İ) — отпуск, больничный, без оплаты, неявка, Delete — выходной, стрелки — переход, Enter — окно выбора, Ctrl+Z — отменить. Несколько ячеек: проведите мышью с нажатой кнопкой или Shift+стрелки — смена ставится во все сразу. Наведите мышь на число «Остаток периода» — увидите норму и часы по месяцам.", restTip: (m, n, h) => `${m}: норма ${n}, часы ${h}`,
     pay: ["Норма месяца", "Отработано", "К норме", "Ночные часы", "Праздничные часы", "из них в пределах нормы", "из них сверх нормы", "Норма периода", "Часов за период", "Превышение нормы периода", "Сверхурочные к оплате", "Дни неявки"],
     payNote: "Оклад за месяц выплачивается полностью. Праздничные часы: в пределах нормы месяца — оклад плюс одна часовая ставка, сверх нормы — плюс две (ст. 164.1 ТК). Сверхурочные считаются только в последнем месяце учётного периода или в месяце увольнения (ст. 165.1); праздничные часы, уже оплаченные вдвойне, из них вычитаются — это правило нужно записать в трудовом договоре.",
     tabelTitle: (o, mn, y) => `${o} — Табель учёта рабочего времени: ${mn} ${y} года`, planTitle: (o, mn, y) => `${o} — График смен: ${mn} ${y} года`, sign: "Составил: ____________________          Руководитель: ____________________",
@@ -1004,8 +1006,10 @@ document.addEventListener("keydown", e => {
   if (e.key === "Enter") { openPop(); e.preventDefault(); return; }
   if (e.key === "Delete" || e.key === "Backspace") { if (many) setCells(rangeCells(box, null)); else setCell(cur.id, cur.ds, null); closePop(); e.preventDefault(); return; }
   const sh = e.key.length === 1 && D.shifts.find(x => String(x.code).toLowerCase() === e.key.toLowerCase() && isTime(x.start) && isTime(x.end));
-  if (sh && many) { closePop(); setCells(rangeCells(box, makeCell(sh))); }
-  else if (sh && setCell(cur.id, cur.ds, makeCell(sh))) move(0, 1);
+  const ak = !sh && e.key.length === 1 ? absKey(e.key) : null, cell = sh ? makeCell(sh) : ak ? { a: ak } : null;   // код смены важнее буквы отсутствия
+  if (!cell) return;
+  if (many) { closePop(); setCells(rangeCells(box, cell)); }
+  else if (setCell(cur.id, cur.ds, cell)) move(0, 1);
 });
 const go = by => { let m = ui.month + (ui.view === "bal" ? 0 : by), y = ui.year + (ui.view === "bal" ? by : 0); if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; } ui.month = m; ui.year = y; cur = null; sel = null; closePop(); $("ask").style.display = "none"; render(); };
 $("prev").onclick = () => go(-1); $("next").onclick = () => go(1);

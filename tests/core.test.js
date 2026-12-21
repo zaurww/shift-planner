@@ -254,3 +254,8 @@ test("с какого часа можно начинать после вчера
   put(D, 1, "2026-10-10", "N", { e: "12:30" }); assert.strictEqual(c.earliestStart(D, 1, "2026-10-11"), 24.5);      // ночная до 12:30 следующего дня — сегодня нельзя
   D.cells["1|2026-10-10"] = { a: "M" }; assert.strictEqual(c.earliestStart(D, 1, "2026-10-11"), null);
 });
+test("клавиши отсутствий в графике", () => {
+  for (const [k, a] of [["m", "M"], ["M", "M"], ["x", "X"], ["ö", "O"], ["Ö", "O"], ["o", "O"], ["i", "N"], ["İ", "N"], ["I", "N"], ["ı", "N"], ["g", "N"], ["о", "M"], ["О", "M"], ["б", "X"], ["а", "O"], ["Н", "N"]]) assert.strictEqual(c.absKey(k), a, k);
+  for (const k of ["1", "z", " ", "", "Enter", "я"]) assert.strictEqual(c.absKey(k), null, k);
+  for (const a of Object.values({ a: c.absKey("m"), b: c.absKey("x"), c: c.absKey("o"), d: c.absKey("i") })) assert.ok(c.ABS.includes(a));
+});
