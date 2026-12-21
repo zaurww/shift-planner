@@ -24,6 +24,8 @@ def build():
     out = os.path.join(HERE, "dist", "index.html")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     io.open(out, "w", encoding="utf-8", newline="\n").write(html)
+    # номер версии для проверки обновлений: программа читает этот файл по ссылке раз в день
+    io.open(os.path.join(HERE, "dist", "version.json"), "w", encoding="utf-8", newline="\n").write(json.dumps({"version": VERSION}) + "\n")
     return out, len(html), f"{VERSION} ({digest})"
 
 

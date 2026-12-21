@@ -270,6 +270,11 @@ function pasteStaff(D, i0, f0, text) {   // ячейки из Excel, встав�
   }
   return { staff: X.staff, rows: rows.length, added };
 }
+function newerVersion(a, b) {            // номер версии программы a новее, чем b («1.10.0» новее «1.9.3»)
+  const x = String(a).split(".").map(Number), y = String(b).split(".").map(Number); if (x.concat(y).some(n => !Number.isInteger(n) || n < 0)) return false;
+  for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0; }
+  return false;
+}
 const hasData = D => !!(D.staff.length || D.shifts.length || D.outlets.length || Object.keys(D.cells).length || Object.keys(D.frozen || {}).length || String(D.org || "").trim());   // в данных есть что терять
 function fromNewer(raw) {                // файл данных создан более новой программой, чем эта
   const d = raw && typeof raw === "object" ? (raw.D && typeof raw.D === "object" ? raw.D : raw) : null;
@@ -326,4 +331,4 @@ function validate(D) {                   // список нарушений це
   return e;
 }
 
-if (typeof module !== "undefined") module.exports = { hasData, fromNewer, yearBalance, ABS_NORM, parseTime, parseDate, pasteStaff, STAFF_COLS, planOf, repeatDays, copyMonth, sha256, hmac, checkCode, lockKey, codeKey, monthSig, verifyLock, setLock, keepLocked, VERSION, ABS, PERIODS, pad, iso, mdays, r2, hm, fmtT, isTime, isDate, addDays, dayType, isHoliday, calNorm, yearNorm, makeCell, work, cellOf, workOf, inStaff, nightOf, restBefore, violations, mkey, isClosed, monthStatLive, monthStat, closeMonth, openMonth, periodMonths, periodStat, overtime, normName, checkGeneral, checkShift, checkOutlet, checkWorker, parseDm, workerHasData, emptyData, migrate, validate };
+if (typeof module !== "undefined") module.exports = { newerVersion, hasData, fromNewer, yearBalance, ABS_NORM, parseTime, parseDate, pasteStaff, STAFF_COLS, planOf, repeatDays, copyMonth, sha256, hmac, checkCode, lockKey, codeKey, monthSig, verifyLock, setLock, keepLocked, VERSION, ABS, PERIODS, pad, iso, mdays, r2, hm, fmtT, isTime, isDate, addDays, dayType, isHoliday, calNorm, yearNorm, makeCell, work, cellOf, workOf, inStaff, nightOf, restBefore, violations, mkey, isClosed, monthStatLive, monthStat, closeMonth, openMonth, periodMonths, periodStat, overtime, normName, checkGeneral, checkShift, checkOutlet, checkWorker, parseDm, workerHasData, emptyData, migrate, validate };

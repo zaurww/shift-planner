@@ -241,3 +241,7 @@ test("баланс: остаток от нормы года", () => {
   w.hire = ""; for (let m = 1; m <= 12; m++) for (let d = 1; d <= c.mdays(2026, m); d++) if (!D.cells["1|" + c.iso(2026, m, d)]) put(D, 1, c.iso(2026, m, d), "1");
   assert.ok(c.yearBalance(D, w, 2026).left < 0);                                                                     // переработка за год — остаток отрицательный
 });
+test("сравнение номеров версий программы", () => {
+  for (const [a, b] of [["1.10.0", "1.9.3"], ["2.0.0", "1.99.99"], ["1.4.1", "1.4.0"], ["1.5", "1.4.9"], ["1.4.0.1", "1.4.0"]]) { assert.strictEqual(c.newerVersion(a, b), true, a); assert.strictEqual(c.newerVersion(b, a), false, a); }
+  for (const [a, b] of [["1.4.0", "1.4.0"], ["1.4", "1.4.0"], ["", "1.4.0"], ["abc", "1.0.0"], ["1.x.0", "1.0.0"], ["9.9.9", "undefined"]]) assert.strictEqual(c.newerVersion(a, b), false, a);
+});

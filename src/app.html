@@ -21,6 +21,7 @@
   #fstat { font-size:12.5px; color:var(--muted); max-width:420px; }
   #fstat.ok { color:var(--ok); font-weight:600; }
   #fstat.warn { color:var(--badink); font-weight:600; }
+  #upd { display:none; background:#e8f1ff; border-bottom:1px solid #9db9e8; padding:8px 16px; } #upd a { font-weight:600; margin-left:8px; }
   #err { display:none; background:#a30000; color:#fff; padding:8px 16px; font-size:13px; }
   #ask { display:none; background:#fff6d6; border-bottom:1px solid #e2c761; padding:8px 16px; position:sticky; top:var(--hh, 0px); z-index:29; }
   #ask button { margin-left:8px; }
@@ -85,7 +86,7 @@
   .help ol { margin:4px 0 12px; padding-left:22px; } .help li { margin:3px 0; }
   .printonly { display:none; }
   @media print {
-    header, .legend, .hint, #pop, #tools, #balF, .problems, #err, #ask, .card.note { display:none !important; }
+    header, .legend, .hint, #pop, #tools, #upd, #balF, .problems, #err, #ask, .card.note { display:none !important; }
     main { padding:0; } .wrap { max-height:none; overflow:visible; border:0; } body { background:#fff; font-size:11px; }
     th.name, td.name, thead th { position:static; } td.day, thead th.d { width:24px; min-width:24px; height:22px; font-size:10px; } td.name { min-width:150px; }
     .printonly { display:block; } .printonly h2 { font-size:14px; margin:0 0 8px; } .sign { margin-top:28px; font-size:12px; }
@@ -104,6 +105,7 @@
   <button id="undo"></button><button id="fopen"></button><button id="fnew"></button><button id="copy"></button><button id="csv"></button><button id="print"></button><button id="lang"></button>
 </header>
 <div id="err"></div>
+<div id="upd"></div>
 <div id="ask"></div>
 <main>
   <div class="printonly"><h2 id="ptitle"></h2></div>
@@ -135,6 +137,7 @@ const T = {
     sLock: "Yoxlayıcının kodu", sLockP: "Kod təyin edilibsə, ayları yalnız onu bilən şəxs bağlaya və aça bilər. Bağlanmış ay nəzarət imzası alır: proqramdan kənar edilən dəyişiklik kod daxil ediləndə aşkar olunur. Kodu unutmayın — onu bərpa etmək mümkün deyil.", sLockOn: "Kod təyin edilib.", sLockOff: "Kod təyin edilməyib: ayı istənilən istifadəçi bağlaya və aça bilər.", sLockCur: "Kod", sLockNew: "Yeni kod", sLockRep: "Təkrar", sLockSet: "Kodu təyin et", sLockChange: "Kodu dəyiş", sLockDel: "Kodu sil", sLockVerify: "Bağlanmış ayları yoxla",
     lockSet: "Kod təyin edildi. Bağlanmış aylar imzalandı.", lockDel: "Kod silindi.", lockOk: n => `Bağlanmış aylar qaydasındadır: ${n}.`, tamper: list => `Diqqət: bağlanmış aylar proqramdan kənar dəyişdirilib: ${list}. Onları yoxlayın, açın və yenidən bağlayın.`, tamperList: "Diqqət: bağlanmış ayların siyahısı proqramdan kənar dəyişdirilib.",
     pasted: (n, a) => `Yapışdırılan sətirlər: ${n}, onlardan yeni işçilər: ${a}.`, pasteErr: (r, col, v, why) => `Heç nə yapışdırılmadı. Sətir ${r}, «${col}»${v ? `, «${v}»` : ""}: ${why}`,
+    updNew: (v, m) => `Proqramın yeni versiyası çıxıb — ${v} (sizdə ${m}). Məlumat faylı olduğu kimi qalır.`, updGet: "Yeni versiyanı yüklə", updReload: "Səhifəni yenilə",
     emptyNote: "Hələ işçi yoxdur. «Məlumat faylını aç» düyməsi ilə faylı açın və ya «Sazlamalar» bölməsində iş yerlərini, növbələri və işçiləri daxil edin.",
     fNone: "Məlumat faylı yaradılmayıb — dəyişikliklər yalnız bu brauzerdə saxlanılır. «Məlumat faylı yarat» düyməsini basın.", fLocal: tm => `✓ Brauzerdə saxlanıldı: ${tm}. `, fSaved: (n, t) => `✓ Saxlanıldı: ${n}, ${t}`, sAuto: "«Saxla» düyməsi yoxdur: hər dəyişiklik xanadan çıxan kimi (Enter və ya başqa yerə klik) özü saxlanılır. Saxlanma qeydi yuxarıda sağdadır.", fAsk: n => `«${n}» faylına icazə verin:`, fAskBtn: "Faylı qoş", fNoApi: "Bu brauzer faylı özü saxlaya bilmir — «Ehtiyat nüsxə» düyməsindən istifadə edin (Chrome və ya Edge tövsiyə olunur)", fErr: "Faylı saxlamaq alınmadı — «Ehtiyat nüsxə» düyməsini basın",
     fBad: "Bu fayl proqramın məlumat faylı deyil və ya zədələnib — yüklənmədi", fConflict: n => `«${n}» faylı başqa yerdə dəyişdirilib.`, fExists: n => `«${n}» faylında başqa məlumat var — fayl dəyişdirilməyib. Hansını saxlayaq?`, fNewer: "Bu məlumat faylı proqramın daha yeni versiyası ilə yaradılıb — yüklənmədi və dəyişdirilmədi. Proqramı yeniləyin (keçidlə açılıbsa — Ctrl+F5) və faylı yenidən açın.", fTheirs: "Fayldan yüklə", fMine: "Mənim variantımı yaz",
@@ -180,6 +183,7 @@ const T = {
     sLock: "Код проверяющего", sLockP: "Если задан код, закрывать и открывать месяцы может только тот, кто его знает. Закрытый месяц получает контрольную подпись: изменение в обход программы обнаруживается при вводе кода. Не забудьте код — восстановить его нельзя.", sLockOn: "Код задан.", sLockOff: "Код не задан: месяц закрывает и открывает любой пользователь.", sLockCur: "Код", sLockNew: "Новый код", sLockRep: "Ещё раз", sLockSet: "Задать код", sLockChange: "Сменить код", sLockDel: "Убрать код", sLockVerify: "Проверить закрытые месяцы",
     lockSet: "Код задан. Закрытые месяцы подписаны.", lockDel: "Код убран.", lockOk: n => `Закрытые месяцы в порядке: ${n}.`, tamper: list => `Внимание: закрытые месяцы изменены в обход программы: ${list}. Проверьте их, откройте и закройте заново.`, tamperList: "Внимание: список закрытых месяцев изменён в обход программы.",
     pasted: (n, a) => `Вставлено строк: ${n}, из них новых работников: ${a}.`, pasteErr: (r, col, v, why) => `Ничего не вставлено. Строка ${r}, «${col}»${v ? `, «${v}»` : ""}: ${why}`,
+    updNew: (v, m) => `Вышла новая версия программы — ${v} (у вас ${m}). Файл данных остаётся прежним.`, updGet: "Скачать новую версию", updReload: "Обновить страницу",
     emptyNote: "Работников пока нет. Откройте файл данных кнопкой «Открыть файл данных» или внесите точки, смены и работников в «Настройках».",
     fNone: "Файл данных не создан — изменения хранятся только в этом браузере. Нажмите «Создать файл данных».", fLocal: tm => `✓ Сохранено в браузере в ${tm}. `, fSaved: (n, t) => `✓ Сохранено: ${n}, ${t}`, sAuto: "Кнопки «Сохранить» нет: каждое изменение сохраняется само, как только вы вышли из поля (Enter или щелчок в другом месте). Отметка о сохранении — вверху справа.", fAsk: n => `Разрешите доступ к файлу «${n}»:`, fAskBtn: "Подключить файл", fNoApi: "Этот браузер не умеет сам сохранять файл — пользуйтесь кнопкой «Резервная копия» (лучше Chrome или Edge)", fErr: "Не удалось сохранить файл — нажмите «Резервная копия»",
     fBad: "Это не файл данных программы или он повреждён — не загружен", fConflict: n => `Файл «${n}» изменён в другом месте.`, fExists: n => `В файле «${n}» другие данные — файл не изменён. Что оставить?`, fNewer: "Этот файл данных создан более новой версией программы — не загружен и не изменён. Обновите программу (если она открыта по ссылке — Ctrl+F5) и откройте файл снова.", fTheirs: "Загрузить из файла", fMine: "Записать мою версию",
@@ -306,6 +310,24 @@ function loadFallback() { const i = document.createElement("input"); i.type = "f
   try { if ((await h.queryPermission({ mode: "readwrite" })) === "granted") await connect(h, "resume"); else { fstate = "ask"; renderHeader(); } } catch (e) {}
 })();
 
+// ---------- проверка обновлений ----------
+// Единственный запрос программы в сеть: раз в день читается номер последней версии. Данные графика никуда не передаются; без интернета проверка молча пропускается.
+const UPD_URL = "https://zaurww.github.io/shift-planner/version.json", GET_URL = "https://github.com/zaurww/shift-planner/releases/latest/download/shift-planner.html", UKEY = "shift-planner-update";
+let updLatest = "";
+function showUpdate(latest) {
+  const t = L(), u = $("upd"), mine = BUILD.split(" ")[0]; updLatest = latest || "";
+  if (!updLatest || !newerVersion(updLatest, mine)) { u.style.display = "none"; return; }
+  u.innerHTML = esc(t.updNew(updLatest, mine)) + (location.protocol === "file:" ? ` <a href="${GET_URL}" target="_blank" rel="noopener">${t.updGet}</a>` : ` <button class="small primary" id="updR">${t.updReload}</button>`);
+  u.style.display = "block"; if ($("updR")) $("updR").onclick = () => location.reload();
+}
+async function checkUpdate() {
+  try {
+    const day = new Date().toISOString().slice(0, 10), s = JSON.parse(localStorage.getItem(UKEY) || "{}"); if (s.day === day) return showUpdate(s.latest);
+    const v = String((await (await fetch(UPD_URL, { cache: "no-store" })).json()).version || ""); if (!/^\d+(\.\d+)*$/.test(v)) return;
+    localStorage.setItem(UKEY, JSON.stringify({ day, latest: v })); showUpdate(v);
+  } catch (e) {}
+}
+
 // ---------- вопрос с подтверждением ----------
 const fitHead = () => document.documentElement.style.setProperty("--hh", document.querySelector("header").offsetHeight + "px");   // вопрос и фраза об ошибке держатся под шапкой, а не за ней
 function ask(text, onYes) { fitHead(); const a = $("ask"), t = L(); a.innerHTML = `${esc(text)} <button class="primary small" id="askY">${t.yes}</button><button class="small" id="askN">${t.no}</button>`; a.style.display = "block"; $("askY").onclick = () => { a.style.display = "none"; onYes(); }; $("askN").onclick = () => { a.style.display = "none"; }; }
@@ -380,7 +402,7 @@ function renderHeader() {
 }
 
 function render() {
-  renderHeader(); fitHead();
+  renderHeader(); showUpdate(updLatest); fitHead();
   const t = L(), { year: y, month: m } = ui, grid = ui.view === "plan" || ui.view === "hours", closed = closedNow();
   const mn = t.months[m - 1].toLowerCase();
   $("ptitle").textContent = ui.view === "bal" ? t.balTitle(D.org, y) : ui.view === "plan" ? t.planTitle(D.org, mn, y) : t.tabelTitle(D.org, mn, y); $("sign").textContent = t.sign;
@@ -658,6 +680,7 @@ $("lock").onclick = () => {
 $("undo").onclick = undo; $("fopen").onclick = fileOpen; $("fnew").onclick = fileNew; $("copy").onclick = backup; $("print").onclick = () => window.print();
 $("csv").onclick = () => { const rows = ui.view === "bal" ? balRows() : ui.view === "pay" ? payRows() : tabelRows(); download(ui.view === "bal" ? `balans-${ui.year}.csv` : `${ui.view === "pay" ? "emekhaqqi" : "tabel"}-${ui.year}-${pad(ui.month)}.csv`, "\ufeff" + rows.map(r => r.map(x => `"${String(x).replace(/"/g, '""')}"`).join(";")).join("\r\n"), "text/csv"); };
 window.addEventListener("beforeunload", () => { if (saveTimer) writeFile(); });
+checkUpdate();
 render();
 </script>
 </body>
