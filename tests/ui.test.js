@@ -18,6 +18,7 @@
     ok("дубликат работника отклонён", D.staff[1].name !== "əliyev  maqsud" && /уже есть в списке/.test($("notes").textContent));
     set("w.1.name", "Həsənova Aygün"); set("w.1.name", ""); ok("пустое имя отклонено", D.staff[1].name === "Həsənova Aygün");
     set("g.minRest", 8); ok("отдых меньше 12 ч отклонён", D.minRest === 12); set("g.org", "Test");
+    ok("отметка о сохранении видна без кнопки «Сохранить»", /Сохранено в браузере в \d\d:\d\d/.test($("fstat").textContent) && /сохраняется само/.test($("body").textContent) && JSON.parse(localStorage.getItem(KEY)).D.org === "Test");
     ui.view = "plan"; render();
     const w = D.staff[0], cell = (d, id) => q(`td.day[data-id="${id || w.id}"][data-ds="2026-12-${String(d).padStart(2, "0")}"]`);
     cell(1).click(); ok("окно выбора открывается", $("pop").style.display === "block" && $("pop").querySelectorAll(".opts button").length === 3);
@@ -83,6 +84,10 @@
     lk("kod-1", "kod-22", "kod-22", "set"); ok("смена кода: старый не подходит, подпись действует", codeKey(D, "kod-1") === null && verifyLock(D, codeKey(D, "kod-22")).length === 0);
     lockBy("kod-22"); ok("месяц открыт кодом, подпись снята", !isClosed(D, 2026, 12) && !D.lock.months["2026-12"]);
     lk("kod-22", "", "", "del"); ok("код убран", D.lock === null && note(/Код убран/));
+    ui.view = "set"; render(); $("pasteW").value = "1\tHəsənova Aygün\tBarista\r\n2\təliyev  maqsud\tKassir\r\n\r\nMəmmədov Rauf"; $("pasteO").value = D.outlets[1].name; $("pasteB").click();
+    ok("список из Excel: работники добавлены, дубликат пропущен и назван", D.staff.length === 3 && D.staff[1].name === "Həsənova Aygün" && D.staff[1].pos === "Barista" && D.staff[1].outlet === D.outlets[1].name && D.staff[2].id === 3 && note(/Добавлено работников: 2/) && note(/уже есть в списке: əliyev maqsud/));
+    $("undo").click(); ok("вставка списка отменяется одним шагом", D.staff.length === 1);
+    $("pasteW").value = " \n"; $("pasteB").click(); ok("пустой список отклонён", D.staff.length === 1 && note(/Список пуст/));
     for (let i = 0; i < 40 && !(await idb("readonly", st => st.getAllKeys()) || []).length; i++) await new Promise(r => setTimeout(r, 50)); snaps = []; await loadSnaps(); ok("копия дня создана", snaps.length === 1);
     ui.lang = "az"; for (const v of ["plan", "hours", "pay", "set", "help"]) { ui.view = v; render(); } ok("все экраны на азербайджанском без ошибок", $("err").style.display !== "block");
     const keys = o => Object.keys(o).sort().join(); ok("переводы полные", keys(T.az) === keys(T.ru) && keys(T.az.e) === keys(T.ru.e));

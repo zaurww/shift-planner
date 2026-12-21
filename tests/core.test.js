@@ -179,3 +179,9 @@ test("файл данных: перевод с версии 2 на 3", () => {
   assert.deepStrictEqual(D.cells, v2.cells); assert.deepStrictEqual(D.frozen, v2.frozen); assert.deepStrictEqual(D.staff, v2.staff);
   assert.strictEqual(c.openMonth(D, 2026, 11), true);
 });
+test("список работников из Excel: столбцы, номера по порядку, дубликаты", () => {
+  const D = base(), r = c.parseStaff(D, "№\tФИО\n1\tHəsənova   Aygün \tBarista\tлишнее\r\n2.\t ƏLİYEV maqsud\tKassir\n\n\t\nMəmmədov Rauf\n3)\thəsənova aygün\n");
+  assert.deepStrictEqual(r.list, [{ name: "№", pos: "ФИО" }, { name: "Həsənova Aygün", pos: "Barista" }, { name: "Məmmədov Rauf", pos: "" }]);
+  assert.deepStrictEqual(r.dup, ["ƏLİYEV maqsud", "həsənova aygün"]);
+  assert.deepStrictEqual(c.parseStaff(D, " \n\t\n12\n"), { list: [], dup: [] });
+});

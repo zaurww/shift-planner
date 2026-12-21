@@ -228,6 +228,16 @@ function parseDm(text, year) {           // «1.01, 20.01» → {list: ["01-01",
   }
   return { list: list.sort(), bad };
 }
+function parseStaff(D, text) {            // список, вставленный из Excel: строка — работник, столбцы «ФИО, должность»; столбец с номером по порядку пропускается
+  const list = [], dup = [], seen = new Set(D.staff.map(w => normName(w.name)));
+  for (const line of String(text).split(/\r?\n/)) {
+    const cells = line.split("\t").map(x => x.trim().replace(/\s+/g, " ")); while (cells.length && /^\d*[.)]?$/.test(cells[0])) cells.shift();
+    if (!cells.length) continue;
+    if (seen.has(normName(cells[0]))) { dup.push(cells[0]); continue; }                   // уже есть в списке или повторяется во вставленном
+    seen.add(normName(cells[0])); list.push({ name: cells[0], pos: cells[1] || "" });
+  }
+  return { list, dup };
+}
 const workerHasData = (D, id) => Object.keys(D.cells).some(k => k.startsWith(id + "|")) || Object.values(D.frozen || {}).some(f => f[id]);
 
 // ---------- загрузка: приведение к текущей версии и проверка целостности ----------
@@ -278,4 +288,4 @@ function validate(D) {                   // список нарушений це
   return e;
 }
 
-if (typeof module !== "undefined") module.exports = { planOf, repeatDays, copyMonth, sha256, hmac, checkCode, lockKey, codeKey, monthSig, verifyLock, setLock, keepLocked, VERSION, ABS, PERIODS, pad, iso, mdays, r2, hm, fmtT, isTime, isDate, addDays, dayType, isHoliday, calNorm, yearNorm, makeCell, work, cellOf, workOf, inStaff, nightOf, restBefore, violations, mkey, isClosed, monthStatLive, monthStat, closeMonth, openMonth, periodMonths, periodStat, overtime, normName, checkGeneral, checkShift, checkOutlet, checkWorker, parseDm, workerHasData, emptyData, migrate, validate };
+if (typeof module !== "undefined") module.exports = { parseStaff, planOf, repeatDays, copyMonth, sha256, hmac, checkCode, lockKey, codeKey, monthSig, verifyLock, setLock, keepLocked, VERSION, ABS, PERIODS, pad, iso, mdays, r2, hm, fmtT, isTime, isDate, addDays, dayType, isHoliday, calNorm, yearNorm, makeCell, work, cellOf, workOf, inStaff, nightOf, restBefore, violations, mkey, isClosed, monthStatLive, monthStat, closeMonth, openMonth, periodMonths, periodStat, overtime, normName, checkGeneral, checkShift, checkOutlet, checkWorker, parseDm, workerHasData, emptyData, migrate, validate };

@@ -19,6 +19,7 @@
   .month span { min-width:150px; text-align:center; }
   .spacer { flex:1; }
   #fstat { font-size:12.5px; color:var(--muted); max-width:420px; }
+  #fstat.ok { color:var(--ok); font-weight:600; }
   #fstat.warn { color:var(--badink); font-weight:600; }
   #err { display:none; background:#a30000; color:#fff; padding:8px 16px; font-size:13px; }
   #ask { display:none; background:#fff6d6; border-bottom:1px solid #e2c761; padding:8px 16px; position:sticky; top:0; z-index:29; }
@@ -75,7 +76,7 @@
   .set h2 { font-size:15px; margin:0 0 4px; } .set p { margin:0 0 8px; color:var(--muted); font-size:12.5px; }
   .set table { margin-bottom:8px; } .set td, .set th { padding:3px 5px; border:0; text-align:left; font-size:12.5px; }
   .set th { color:var(--muted); font-weight:600; }
-  .set input, .set select { font:inherit; padding:4px 6px; border:1px solid var(--line); border-radius:5px; background:#fffef2; }
+  .set input, .set select, .set textarea { font:inherit; padding:4px 6px; border:1px solid var(--line); border-radius:5px; background:#fffef2; }
   .set input[type=checkbox] { width:16px; height:16px; }
   .set .norms { color:var(--muted); font-size:12.5px; } .set .norms.bad { color:var(--badink); font-weight:600; }
   .help ol { margin:4px 0 12px; padding-left:22px; } .help li { margin:3px 0; }
@@ -114,7 +115,7 @@
 <div id="pop"></div>
 <script>
 window.onerror = function (m, s, l) { var e = document.getElementById("err"); e.style.display = "block"; e.textContent = "JSERR: " + m + " (" + l + ")"; };
-const BUILD = "1.1.0 (fdf825cf)";
+const BUILD = "1.2.1 (1c697532)";
 const CALENDARS = {"2026": {"check": 1922, "hol": ["01-01", "01-02", "03-08", "03-20", "03-21", "03-22", "03-23", "03-24", "05-09", "05-27", "05-28", "06-15", "06-26", "11-08", "11-09", "12-31"], "mourn": ["01-20"], "off": ["03-09", "03-25", "03-26", "03-27", "03-30", "05-11", "05-29", "11-10"]}};
 "use strict";
 // Расчётное ядро: только чистые функции, без экрана и без хранения. Встраивается в программу сборкой и подключается тестами (Node).
@@ -346,6 +347,16 @@ function parseDm(text, year) {           // «1.01, 20.01» → {list: ["01-01",
   }
   return { list: list.sort(), bad };
 }
+function parseStaff(D, text) {            // список, вставленный из Excel: строка — работник, столбцы «ФИО, должность»; столбец с номером по порядку пропускается
+  const list = [], dup = [], seen = new Set(D.staff.map(w => normName(w.name)));
+  for (const line of String(text).split(/\r?\n/)) {
+    const cells = line.split("\t").map(x => x.trim().replace(/\s+/g, " ")); while (cells.length && /^\d*[.)]?$/.test(cells[0])) cells.shift();
+    if (!cells.length) continue;
+    if (seen.has(normName(cells[0]))) { dup.push(cells[0]); continue; }                   // уже есть в списке или повторяется во вставленном
+    seen.add(normName(cells[0])); list.push({ name: cells[0], pos: cells[1] || "" });
+  }
+  return { list, dup };
+}
 const workerHasData = (D, id) => Object.keys(D.cells).some(k => k.startsWith(id + "|")) || Object.values(D.frozen || {}).some(f => f[id]);
 
 // ---------- загрузка: приведение к текущей версии и проверка целостности ----------
@@ -396,7 +407,7 @@ function validate(D) {                   // список нарушений це
   return e;
 }
 
-if (typeof module !== "undefined") module.exports = { planOf, repeatDays, copyMonth, sha256, hmac, checkCode, lockKey, codeKey, monthSig, verifyLock, setLock, keepLocked, VERSION, ABS, PERIODS, pad, iso, mdays, r2, hm, fmtT, isTime, isDate, addDays, dayType, isHoliday, calNorm, yearNorm, makeCell, work, cellOf, workOf, inStaff, nightOf, restBefore, violations, mkey, isClosed, monthStatLive, monthStat, closeMonth, openMonth, periodMonths, periodStat, overtime, normName, checkGeneral, checkShift, checkOutlet, checkWorker, parseDm, workerHasData, emptyData, migrate, validate };
+if (typeof module !== "undefined") module.exports = { parseStaff, planOf, repeatDays, copyMonth, sha256, hmac, checkCode, lockKey, codeKey, monthSig, verifyLock, setLock, keepLocked, VERSION, ABS, PERIODS, pad, iso, mdays, r2, hm, fmtT, isTime, isDate, addDays, dayType, isHoliday, calNorm, yearNorm, makeCell, work, cellOf, workOf, inStaff, nightOf, restBefore, violations, mkey, isClosed, monthStatLive, monthStat, closeMonth, openMonth, periodMonths, periodStat, overtime, normName, checkGeneral, checkShift, checkOutlet, checkWorker, parseDm, workerHasData, emptyData, migrate, validate };
 
 
 // ---------- тексты ----------
@@ -411,8 +422,9 @@ const T = {
     codeAsk: "Yoxlayıcının kodu:", closedNoteCode: "Ay yoxlayıcı tərəfindən bağlanıb: dəyişiklik etmək olmaz. Onu yalnız yoxlayıcının kodu ilə açmaq olar.",
     sLock: "Yoxlayıcının kodu", sLockP: "Kod təyin edilibsə, ayları yalnız onu bilən şəxs bağlaya və aça bilər. Bağlanmış ay nəzarət imzası alır: proqramdan kənar edilən dəyişiklik kod daxil ediləndə aşkar olunur. Kodu unutmayın — onu bərpa etmək mümkün deyil.", sLockOn: "Kod təyin edilib.", sLockOff: "Kod təyin edilməyib: ayı istənilən istifadəçi bağlaya və aça bilər.", sLockCur: "Kod", sLockNew: "Yeni kod", sLockRep: "Təkrar", sLockSet: "Kodu təyin et", sLockChange: "Kodu dəyiş", sLockDel: "Kodu sil", sLockVerify: "Bağlanmış ayları yoxla",
     lockSet: "Kod təyin edildi. Bağlanmış aylar imzalandı.", lockDel: "Kod silindi.", lockOk: n => `Bağlanmış aylar qaydasındadır: ${n}.`, tamper: list => `Diqqət: bağlanmış aylar proqramdan kənar dəyişdirilib: ${list}. Onları yoxlayın, açın və yenidən bağlayın.`, tamperList: "Diqqət: bağlanmış ayların siyahısı proqramdan kənar dəyişdirilib.",
+    sPaste: "Siyahını Excel-dən yapışdır", sPasteP: "Excel-də S.A.A. sütununu (yanındakı vəzifə sütunu ilə birlikdə də olar) kopyalayın və bura yapışdırın: hər sətir — bir işçi.", sPasteBtn: "Siyahıdakı işçiləri əlavə et", pasted: n => `Əlavə edilən işçilər: ${n}.`, pastedDup: s => ` Buraxıldı — artıq siyahıda var: ${s}.`,
     emptyNote: "Hələ işçi yoxdur. «Məlumat faylını aç» düyməsi ilə faylı açın və ya «Sazlamalar» bölməsində iş yerlərini, növbələri və işçiləri daxil edin.",
-    fNone: "Fayl qoşulmayıb — məlumat yalnız bu brauzerdədir", fSaved: (n, t) => `Saxlanıldı: ${n}, ${t}`, fAsk: n => `«${n}» faylına icazə verin:`, fAskBtn: "Faylı qoş", fNoApi: "Bu brauzer faylı özü saxlaya bilmir — «Ehtiyat nüsxə» düyməsindən istifadə edin (Chrome və ya Edge tövsiyə olunur)", fErr: "Faylı saxlamaq alınmadı — «Ehtiyat nüsxə» düyməsini basın",
+    fNone: "Məlumat faylı yaradılmayıb — dəyişikliklər yalnız bu brauzerdə saxlanılır. «Məlumat faylı yarat» düyməsini basın.", fLocal: tm => `✓ Brauzerdə saxlanıldı: ${tm}. `, fSaved: (n, t) => `✓ Saxlanıldı: ${n}, ${t}`, sAuto: "«Saxla» düyməsi yoxdur: hər dəyişiklik xanadan çıxan kimi (Enter və ya başqa yerə klik) özü saxlanılır. Saxlanma qeydi yuxarıda sağdadır.", fAsk: n => `«${n}» faylına icazə verin:`, fAskBtn: "Faylı qoş", fNoApi: "Bu brauzer faylı özü saxlaya bilmir — «Ehtiyat nüsxə» düyməsindən istifadə edin (Chrome və ya Edge tövsiyə olunur)", fErr: "Faylı saxlamaq alınmadı — «Ehtiyat nüsxə» düyməsini basın",
     fBad: "Bu fayl proqramın məlumat faylı deyil və ya zədələnib — yüklənmədi", fConflict: n => `«${n}» faylı başqa yerdə dəyişdirilib.`, fTheirs: "Fayldan yüklə", fMine: "Mənim variantımı yaz",
     worker: "İşçi", hours: "Ay üzrə saat", norm: "Ayın norması", rest: "Dövrün qalığı", people: "nəfər", daysW: "Gün", night: "Gecə saatları", holH: "Bayram saatları",
     none: "✓ Pozuntu yoxdur", probs: n => `Düzəldilməli: ${n}`,
@@ -439,12 +451,12 @@ const T = {
     sCal: "İstehsalat təqvimi", sCalP: "Tarixlər «gün.ay» şəklində, vergüllə ayrılır. İllik norma rəsmi rəqəmlə üst-üstə düşməlidir. Bağlanmış aylar dəyişmir.",
     sHol: "İş günü hesab edilməyən bayram günləri", sMourn: "Ümumxalq hüzn günü", sOff: "Köçürülmüş istirahət günləri", sYearNorm: (y, n, a) => `${y}: illik norma ${n} saat; aylar üzrə: ${a}`, sCheckBad: c => ` — rəsmi rəqəm ${c} saatdır, tarixləri yoxlayın!`, sAddYear: y => `+ ${y}-ci ili əlavə et`,
     sSnap: "Günlük ehtiyat nüsxələr", sSnapP: "Proqram hər gün ilk dəyişiklikdən əvvəlki vəziyyəti özü yadda saxlayır (bu brauzerdə, 14 gün).", sRestore: "Qaytar", sRestoreQ: d => `${d} tarixinin əvvəlindəki vəziyyət qaytarılsın? Bunu «Geri al» ilə ləğv etmək olar.`, sNoSnap: "Hələ nüsxə yoxdur.", sBuild: "Proqramın versiyası",
-    e: { empty: "Boş saxlamaq olmaz.", dupCode: "Belə kodlu növbə artıq var.", codeLong: "Kod ən çoxu 3 işarə ola bilər.", time: "Vaxt səhvdir: başlanğıc və son fərqli olmalıdır.", tooLong: "Növbə gündəlik işin ən uzun müddətindən çoxdur.", brk: "Fasilə 0-dan 180 dəqiqəyədək olmalıdır.", dupName: "Belə adlı iş yeri artıq var.", dupWorker: "Belə adlı işçi artıq siyahıdadır.", rate: "Ştat vahidi 0,1-dən 1-dək olmalıdır.", date: "Tarix səhvdir.", dates: "İşdən çıxma tarixi işə qəbul tarixindən əvvəl ola bilməz.", cellsBefore: "İşə qəbul tarixindən əvvəl qrafikdə qeydlər var — əvvəlcə onları silin.", cellsAfter: "İşdən çıxma tarixindən sonra qrafikdə qeydlər var — əvvəlcə onları silin.", range: "Yolverilməz qiymət.", minRest: "Növbələr arasında istirahət 12 saatdan az ola bilməz (ƏM 103.4).", maxDay: "Gündəlik iş 12 saatdan çox ola bilməz (ƏM 96.1).", calDate: x => `Tarix anlaşılmadı: ${x}. Nümunə: 1.01, 20.01`, hasData: "Bu işçinin qrafikdə qeydləri var — silmək əvəzinə işdən çıxma tarixini yazın.", outletUsed: "Bu iş yerində işçilər var — silmək olmaz.", code: "Kod 4-dən 32 işarəyədək olmalıdır.", codeRep: "Kodlar üst-üstə düşmür.", codeWrong: "Kod səhvdir.", snapLock: "Bu nüsxəni qaytarmaq olmaz: orada yoxlayıcının bağladığı ayların işçiləri yoxdur." },
+    e: { empty: "Boş saxlamaq olmaz.", dupCode: "Belə kodlu növbə artıq var.", codeLong: "Kod ən çoxu 3 işarə ola bilər.", time: "Vaxt səhvdir: başlanğıc və son fərqli olmalıdır.", tooLong: "Növbə gündəlik işin ən uzun müddətindən çoxdur.", brk: "Fasilə 0-dan 180 dəqiqəyədək olmalıdır.", dupName: "Belə adlı iş yeri artıq var.", dupWorker: "Belə adlı işçi artıq siyahıdadır.", rate: "Ştat vahidi 0,1-dən 1-dək olmalıdır.", date: "Tarix səhvdir.", dates: "İşdən çıxma tarixi işə qəbul tarixindən əvvəl ola bilməz.", cellsBefore: "İşə qəbul tarixindən əvvəl qrafikdə qeydlər var — əvvəlcə onları silin.", cellsAfter: "İşdən çıxma tarixindən sonra qrafikdə qeydlər var — əvvəlcə onları silin.", range: "Yolverilməz qiymət.", minRest: "Növbələr arasında istirahət 12 saatdan az ola bilməz (ƏM 103.4).", maxDay: "Gündəlik iş 12 saatdan çox ola bilməz (ƏM 96.1).", calDate: x => `Tarix anlaşılmadı: ${x}. Nümunə: 1.01, 20.01`, hasData: "Bu işçinin qrafikdə qeydləri var — silmək əvəzinə işdən çıxma tarixini yazın.", outletUsed: "Bu iş yerində işçilər var — silmək olmaz.", code: "Kod 4-dən 32 işarəyədək olmalıdır.", codeRep: "Kodlar üst-üstə düşmür.", codeWrong: "Kod səhvdir.", pasteEmpty: "Siyahı boşdur: S.A.A. olan sətirləri yapışdırın.", snapLock: "Bu nüsxəni qaytarmaq olmaz: orada yoxlayıcının bağladığı ayların işçiləri yoxdur." },
     help: [["Ayda bir dəfə — qrafik", ["Ayı seçin (◀ ▶).", "İşçinin sətrində günün xanasına klikləyin və növbəni seçin. Boş xana — istirahət günü.", "Növbəni birdən bir neçə xanaya qoymaq üçün siçanın düyməsini basılı saxlayıb xanaların üzərindən çəkin və növbəni seçin. Elə oradaca — «Bu günləri ayın sonunadək təkrarla».", "Qrafik keçən aya oxşayırsa — «Keçən ayın növbələrini köçür», sonra fərqləri düzəldin.", "Növbənin yanında qırmızı yazı varsa, onu qoymaq olmaz — səbəbi orada yazılıb.", "Yuxarıdakı «Düzəldilməli» siyahısı boş olmalıdır. Cümləyə klikləsəniz, proqram həmin xananı göstərəcək.", "«Çap» düyməsi ilə qrafiki çap edin və işçiləri tanış edin."]],
            ["Ay ərzində", ["İşçi plandan fərqli işləyibsə (gec bağlanıb, tez gedib), xanaya klikləyin və faktiki vaxtı yazın.", "Məzuniyyət, xəstəlik, ödənişsiz gün — eyni pəncərədən seçilir. Həmin günlər üçün norma azalır.", "İşə gəlməyib — «İstirahət günü» seçin; əvəz edən işçiyə növbə qoyun."]],
            ["Ayın sonu", ["«Tabel» — iş saatları gün-gün. «Çap» və ya «Excel üçün yüklə».", "«Əməkhaqqı üçün» — mühasib üçün xülasə: norma, saatlar, gecə və bayram saatları, dövrün sonunda iş vaxtından artıq iş.", "Tabel mühasibə verildikdən sonra «Ayı bağla» düyməsini basın: ay təsadüfi dəyişikliklərdən qorunacaq.", "Ayları yoxlayıcı bağlayırsa, ayı bağlamaq və açmaq yalnız onun kodu ilə mümkündür."]],
            ["Məlumatın saxlanması", ["Bir dəfə «Məlumat faylı yarat» düyməsini basın və faylı seçdiyiniz qovluqda saxlayın (məsələn, OneDrive). Bundan sonra hər dəyişiklik həmin fayla özü yazılır.", "Proqramı yenidən açanda «Faylı qoş» düyməsi görünərsə, onu basın.", "Başqa kompüterdə işləmək üçün məlumat faylını ora köçürün və «Məlumat faylını aç» basın.", "Eyni məlumat faylı ilə eyni vaxtda yalnız bir nəfər işləməlidir.", "Səhv etdinizsə: «Geri al» (Ctrl+Z); köhnə vəziyyət — «Sazlamalar» → «Günlük ehtiyat nüsxələr»."]],
-           ["Yeni işçi, yeni növbə", ["«Sazlamalar» bölməsində işçiləri, növbələri və iş yerlərini dəyişmək olar.", "İşdən çıxan işçini silməyin — işdən çıxma tarixini yazın."]]] },
+           ["Yeni işçi, yeni növbə", ["«Sazlamalar» bölməsində işçiləri, növbələri və iş yerlərini dəyişmək olar.", "İşçilər çoxdursa, siyahını Excel-dən kopyalayıb «Sazlamalar» → «İşçilər» bölməsinə yapışdırın.", "İşdən çıxan işçini silməyin — işdən çıxma tarixini yazın."]]] },
   ru: { title: "График смен", months: ["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"], wd: ["Вс","Пн","Вт","Ср","Чт","Пт","Сб"],
     vplan: "График", vhours: "Табель", vpay: "Для зарплаты", vset: "Настройки", vhelp: "Справка",
     undo: "↶ Отменить", fopen: "Открыть файл данных", fnew: "Создать файл данных", copy: "Резервная копия", csv: "Скачать для Excel", print: "Печать", lang: "Azərbaycanca",
@@ -455,8 +467,9 @@ const T = {
     codeAsk: "Код проверяющего:", closedNoteCode: "Месяц закрыт проверяющим: изменения запрещены. Открыть его можно только с кодом проверяющего.",
     sLock: "Код проверяющего", sLockP: "Если задан код, закрывать и открывать месяцы может только тот, кто его знает. Закрытый месяц получает контрольную подпись: изменение в обход программы обнаруживается при вводе кода. Не забудьте код — восстановить его нельзя.", sLockOn: "Код задан.", sLockOff: "Код не задан: месяц закрывает и открывает любой пользователь.", sLockCur: "Код", sLockNew: "Новый код", sLockRep: "Ещё раз", sLockSet: "Задать код", sLockChange: "Сменить код", sLockDel: "Убрать код", sLockVerify: "Проверить закрытые месяцы",
     lockSet: "Код задан. Закрытые месяцы подписаны.", lockDel: "Код убран.", lockOk: n => `Закрытые месяцы в порядке: ${n}.`, tamper: list => `Внимание: закрытые месяцы изменены в обход программы: ${list}. Проверьте их, откройте и закройте заново.`, tamperList: "Внимание: список закрытых месяцев изменён в обход программы.",
+    sPaste: "Вставить список из Excel", sPasteP: "Скопируйте в Excel столбец с ФИО (можно вместе с соседним столбцом должности) и вставьте сюда: каждая строка — один работник.", sPasteBtn: "Добавить работников из списка", pasted: n => `Добавлено работников: ${n}.`, pastedDup: s => ` Пропущены — уже есть в списке: ${s}.`,
     emptyNote: "Работников пока нет. Откройте файл данных кнопкой «Открыть файл данных» или внесите точки, смены и работников в «Настройках».",
-    fNone: "Файл не подключён — данные только в этом браузере", fSaved: (n, t) => `Сохранено: ${n}, ${t}`, fAsk: n => `Разрешите доступ к файлу «${n}»:`, fAskBtn: "Подключить файл", fNoApi: "Этот браузер не умеет сам сохранять файл — пользуйтесь кнопкой «Резервная копия» (лучше Chrome или Edge)", fErr: "Не удалось сохранить файл — нажмите «Резервная копия»",
+    fNone: "Файл данных не создан — изменения хранятся только в этом браузере. Нажмите «Создать файл данных».", fLocal: tm => `✓ Сохранено в браузере в ${tm}. `, fSaved: (n, t) => `✓ Сохранено: ${n}, ${t}`, sAuto: "Кнопки «Сохранить» нет: каждое изменение сохраняется само, как только вы вышли из поля (Enter или щелчок в другом месте). Отметка о сохранении — вверху справа.", fAsk: n => `Разрешите доступ к файлу «${n}»:`, fAskBtn: "Подключить файл", fNoApi: "Этот браузер не умеет сам сохранять файл — пользуйтесь кнопкой «Резервная копия» (лучше Chrome или Edge)", fErr: "Не удалось сохранить файл — нажмите «Резервная копия»",
     fBad: "Это не файл данных программы или он повреждён — не загружен", fConflict: n => `Файл «${n}» изменён в другом месте.`, fTheirs: "Загрузить из файла", fMine: "Записать мою версию",
     worker: "Работник", hours: "Часов за месяц", norm: "Норма месяца", rest: "Остаток периода", people: "чел.", daysW: "Дней", night: "Ночные часы", holH: "Праздничные часы",
     none: "✓ Нарушений нет", probs: n => `Нужно исправить: ${n}`,
@@ -483,12 +496,12 @@ const T = {
     sCal: "Производственный календарь", sCalP: "Даты в виде «день.месяц», через запятую. Норма года должна совпасть с официальной цифрой. Закрытые месяцы не меняются.",
     sHol: "Нерабочие праздничные дни", sMourn: "День всенародной скорби", sOff: "Перенесённые выходные", sYearNorm: (y, n, a) => `${y}: норма года ${n} ч; по месяцам: ${a}`, sCheckBad: c => ` — официальная цифра ${c} ч, проверьте даты!`, sAddYear: y => `+ Добавить ${y} год`,
     sSnap: "Резервные копии по дням", sSnapP: "Программа сама запоминает состояние перед первым изменением каждого дня (в этом браузере, 14 дней).", sRestore: "Вернуть", sRestoreQ: d => `Вернуть состояние на начало ${d}? Это можно отменить кнопкой «Отменить».`, sNoSnap: "Копий пока нет.", sBuild: "Версия программы",
-    e: { empty: "Нельзя оставить пустым.", dupCode: "Смена с таким кодом уже есть.", codeLong: "Код — не длиннее 3 знаков.", time: "Время неверное: начало и конец должны различаться.", tooLong: "Смена длиннее наибольшей работы за день.", brk: "Перерыв — от 0 до 180 минут.", dupName: "Точка с таким названием уже есть.", dupWorker: "Работник с таким именем уже есть в списке.", rate: "Ставка — от 0,1 до 1.", date: "Дата неверная.", dates: "Дата увольнения не может быть раньше даты приёма.", cellsBefore: "В графике есть записи раньше даты приёма — сначала уберите их.", cellsAfter: "В графике есть записи позже даты увольнения — сначала уберите их.", range: "Недопустимое значение.", minRest: "Отдых между сменами не может быть меньше 12 часов (ст. 103.4 ТК).", maxDay: "Работа за день не может быть больше 12 часов (ст. 96.1 ТК).", calDate: x => `Дата не распознана: ${x}. Пример: 1.01, 20.01`, hasData: "У этого работника есть записи в графике — вместо удаления поставьте дату увольнения.", outletUsed: "На этой точке есть работники — удалить нельзя.", code: "Код — от 4 до 32 знаков.", codeRep: "Коды не совпадают.", codeWrong: "Код неверный.", snapLock: "Эту копию вернуть нельзя: в ней нет работников из месяцев, закрытых проверяющим." },
+    e: { empty: "Нельзя оставить пустым.", dupCode: "Смена с таким кодом уже есть.", codeLong: "Код — не длиннее 3 знаков.", time: "Время неверное: начало и конец должны различаться.", tooLong: "Смена длиннее наибольшей работы за день.", brk: "Перерыв — от 0 до 180 минут.", dupName: "Точка с таким названием уже есть.", dupWorker: "Работник с таким именем уже есть в списке.", rate: "Ставка — от 0,1 до 1.", date: "Дата неверная.", dates: "Дата увольнения не может быть раньше даты приёма.", cellsBefore: "В графике есть записи раньше даты приёма — сначала уберите их.", cellsAfter: "В графике есть записи позже даты увольнения — сначала уберите их.", range: "Недопустимое значение.", minRest: "Отдых между сменами не может быть меньше 12 часов (ст. 103.4 ТК).", maxDay: "Работа за день не может быть больше 12 часов (ст. 96.1 ТК).", calDate: x => `Дата не распознана: ${x}. Пример: 1.01, 20.01`, hasData: "У этого работника есть записи в графике — вместо удаления поставьте дату увольнения.", outletUsed: "На этой точке есть работники — удалить нельзя.", code: "Код — от 4 до 32 знаков.", codeRep: "Коды не совпадают.", codeWrong: "Код неверный.", pasteEmpty: "Список пуст: вставьте строки с ФИО.", snapLock: "Эту копию вернуть нельзя: в ней нет работников из месяцев, закрытых проверяющим." },
     help: [["Раз в месяц — график", ["Выберите месяц (◀ ▶).", "В строке работника щёлкните по ячейке дня и выберите смену. Пустая ячейка — выходной.", "Чтобы поставить смену сразу в несколько ячеек, проведите по ним мышью с нажатой кнопкой и выберите смену. Там же — «Повторить эти дни до конца месяца».", "Если график похож на прошлый месяц — «Скопировать смены прошлого месяца», затем поправьте отличия.", "Если рядом со сменой красная надпись, ставить её нельзя — причина написана там же.", "Список «Нужно исправить» вверху должен быть пустым. Щелчок по фразе покажет нужную ячейку.", "Кнопкой «Печать» распечатайте график и ознакомьте работников."]],
            ["В течение месяца", ["Работник отработал не по плану (закрылись позже, ушёл раньше) — щёлкните по ячейке и впишите фактическое время.", "Отпуск, больничный, день без оплаты выбираются в том же окне. На эти дни норма уменьшается.", "Не вышел — выберите «Выходной»; заменившему поставьте смену."]],
            ["Конец месяца", ["«Табель» — часы по дням. «Печать» или «Скачать для Excel».", "«Для зарплаты» — свод для бухгалтера: норма, часы, ночные и праздничные часы, в конце периода — сверхурочные.", "Когда табель передан бухгалтеру, нажмите «Закрыть месяц»: он будет защищён от случайных изменений.", "Если месяцы закрывает проверяющий, закрыть и открыть месяц можно только с его кодом."]],
            ["Где хранятся данные", ["Один раз нажмите «Создать файл данных» и сохраните файл в выбранной папке (например, OneDrive). После этого каждое изменение само записывается в этот файл.", "Если при следующем открытии программы появилась кнопка «Подключить файл» — нажмите её.", "Чтобы работать на другом компьютере, перенесите туда файл данных и нажмите «Открыть файл данных».", "С одним файлом данных одновременно должен работать один человек.", "Ошиблись — «Отменить» (Ctrl+Z); состояние прошлых дней — «Настройки» → «Резервные копии по дням»."]],
-           ["Новый работник, новая смена", ["В «Настройках» меняются работники, смены и точки.", "Уволенного не удаляйте — поставьте дату увольнения."]]] } };
+           ["Новый работник, новая смена", ["В «Настройках» меняются работники, смены и точки.", "Работников много — скопируйте список из Excel и вставьте его в «Настройках» → «Работники».", "Уволенного не удаляйте — поставьте дату увольнения."]]] } };
 
 // ---------- состояние ----------
 const APP = "shift-planner", KEY = "shift-planner-data", LKEY = "shift-planner-lang";
@@ -505,7 +518,7 @@ const today = new Date();
 let ui = { lang: localStorage.getItem(LKEY) || "az", year: today.getFullYear(), month: today.getMonth() + 1, view: "plan" };
 { const s = parseWrapped(localStorage.getItem(KEY) || ""); if (s) { D = s.D; stamp = s.saved; } }
 location.hash.slice(1).split("&").forEach(p => { const [k, v] = p.split("="); if (k === "lang" || k === "view") ui[k] = v; if (k === "month" || k === "year") ui[k] = +v; });
-let cur = null, sel = null, drag = null, dragged = false, msgOk = false, fh = null, fstate = "none", fname = "", ftime = "", lastMod = 0, undoStack = [], saveTimer = null, setMsg = "", snaps = [];
+let cur = null, sel = null, drag = null, dragged = false, msgOk = false, fh = null, fstate = "none", fname = "", ftime = "", lastMod = 0, savedAt = "", undoStack = [], saveTimer = null, setMsg = "", snaps = [];
 const $ = id => document.getElementById(id);
 const L = () => T[ui.lang];
 const num = x => String(r2(x)).replace(".", ",");
@@ -537,7 +550,7 @@ async function writeFile(force) {
 }
 function changed() {                     // после любого изменения данных
   stamp = new Date().toISOString();
-  try { localStorage.setItem(KEY, wrap()); } catch (e) {}
+  try { localStorage.setItem(KEY, wrap()); savedAt = `${pad(new Date().getHours())}:${pad(new Date().getMinutes())}`; } catch (e) { savedAt = ""; }
   clearTimeout(saveTimer); saveTimer = setTimeout(writeFile, 300);
 }
 function mutate(fn, o) {                 // o: msg — фраза после изменения, ok — она не об ошибке, noUndo — действие с кодом проверяющего, отменить его нельзя
@@ -630,11 +643,11 @@ function renderHeader() {
   $("csv").style.display = ui.view === "hours" || ui.view === "pay" ? "" : "none";
   $("print").style.display = ui.view === "plan" || ui.view === "hours" || ui.view === "pay" ? "" : "none";
   const fs = $("fstat");
-  fs.className = fstate === "ok" ? "" : "warn";
+  fs.className = fstate === "ok" ? "ok" : "warn";
   if (fstate === "ok") fs.textContent = t.fSaved(fname, ftime);
   else if (fstate === "ask") fs.innerHTML = `${esc(t.fAsk(fname))} <button class="small primary" id="regrant">${t.fAskBtn}</button>`;
   else if (fstate === "conflict") fs.innerHTML = `${esc(t.fConflict(fname))} <button class="small primary" id="ftheirs">${t.fTheirs}</button> <button class="small" id="fmine">${t.fMine}</button>`;
-  else fs.textContent = fstate === "noapi" ? t.fNoApi : fstate === "err" ? t.fErr : fstate === "bad" ? t.fBad : t.fNone;
+  else fs.textContent = (savedAt && (fstate === "none" || fstate === "noapi") ? t.fLocal(savedAt) : "") + (fstate === "noapi" ? t.fNoApi : fstate === "err" ? t.fErr : fstate === "bad" ? t.fBad : t.fNone);
   if ($("regrant")) $("regrant").onclick = fileRegrant;
   if ($("ftheirs")) { $("ftheirs").onclick = () => connect(fh, "open"); $("fmine").onclick = () => writeFile(true); }
 }
@@ -770,7 +783,7 @@ const dm = a => (a || []).map(x => `${+x.slice(3)}.${x.slice(0, 2)}`).join(", ")
 function settingsHtml() {
   const t = L(), inp = (k, v, w, type) => `<input data-k="${k}" type="${type || "text"}" value="${esc(v)}" style="width:${w}px">`;
   const del = key => `<button class="small" data-del="${key}">${t.sDel}</button>`;
-  let h = `<div class="card set"><h2>${t.sGeneral}</h2><table><tr><td>${t.sOrg}</td><td>${inp("g.org", D.org, 220)}</td></tr>
+  let h = `<div class="card note">${t.sAuto}</div><div class="card set"><h2>${t.sGeneral}</h2><table><tr><td>${t.sOrg}</td><td>${inp("g.org", D.org, 220)}</td></tr>
     <tr><td>${t.sPeriod}</td><td><select data-k="g.period">${PERIODS.map(v => `<option value="${v}"${+D.period === v ? " selected" : ""}>${t["sP" + v]}</option>`).join("")}</select></td></tr>
     <tr><td>${t.sMinRest}</td><td>${inp("g.minRest", D.minRest, 70, "number")}</td></tr><tr><td>${t.sMaxDay}</td><td>${inp("g.maxDay", D.maxDay, 70, "number")}</td></tr></table></div>`;
   h += `<div class="card set"><h2>${t.sShifts}</h2><p>${t.sShiftsP}</p><table><tr><th>${t.sCode}</th><th>${t.sStart}</th><th>${t.sEnd}</th><th>${t.sBrk}</th><th>${t.sHours}</th><th>${t.sNext}</th><th></th></tr>`;
@@ -786,7 +799,8 @@ function settingsHtml() {
     <td>${inp(`w.${i}.hire`, w.hire || "", 130, "date")}</td><td>${inp(`w.${i}.leave`, w.leave || "", 130, "date")}</td><td>${inp(`w.${i}.rate`, w.rate || 1, 60, "number")}</td>
     <td><select data-k="w.${i}.week"><option${+w.week === 36 ? "" : " selected"}>40</option><option${+w.week === 36 ? " selected" : ""}>36</option></select></td>
     <td><input type="checkbox" data-k="w.${i}.minor"${w.minor ? " checked" : ""}></td><td>${del("w." + i)}</td></tr>`; });
-  h += `</table></div><button data-add="w"${D.outlets.length ? "" : " disabled"}>${t.sAdd}</button></div>`;
+  h += `</table></div><button data-add="w"${D.outlets.length ? "" : " disabled"}>${t.sAdd}</button>
+    <div style="margin-top:14px"><b>${t.sPaste}</b><p>${t.sPasteP}</p><textarea id="pasteW" rows="5" style="width:560px;max-width:100%"></textarea><br>${t.sOutlet}: <select id="pasteO">${D.outlets.map(o => `<option>${esc(o.name)}</option>`).join("")}</select> <button id="pasteB"${D.outlets.length ? "" : " disabled"}>${t.sPasteBtn}</button></div></div>`;
   h += `<div class="card set"><h2>${t.sCal}</h2><p>${t.sCalP}</p>`;
   const years = Object.keys(D.cal).sort();
   for (const y of years) { const n = yearNorm(D, +y), sum = n.reduce((a, b) => a + b, 0), chk = CALENDARS[y] && CALENDARS[y].check, bad = chk && chk !== sum;
@@ -826,6 +840,11 @@ function bindSettings() {
     else if (k === "w") D.staff.push({ id: Math.max(0, ...D.staff.map(w => w.id)) + 1, name: uniq(t.worker, D.staff.map(w => normName(w.name))), pos: "", outlet: D.outlets[0].name, hire: "", leave: "", rate: 1, week: 40, minor: false });
     else D.cal[k.slice(2)] = { hol: [], mourn: [], off: [] };
   }));
+  $("pasteB").onclick = () => {             // список работников из Excel: дубликаты пропускаются и называются
+    const r = parseStaff(D, $("pasteW").value), outlet = $("pasteO").value, msg = (r.list.length ? t.pasted(r.list.length) : "") + (r.dup.length ? t.pastedDup(r.dup.join(", ")) : "");
+    if (!r.list.length) return fail(msg.trim() || "pasteEmpty");
+    mutate(() => { let id = Math.max(0, ...D.staff.map(w => w.id)); for (const x of r.list) D.staff.push({ id: ++id, name: x.name, pos: x.pos, outlet, hire: "", leave: "", rate: 1, week: 40, minor: false }); }, { msg, ok: !r.dup.length });
+  };
   body.querySelectorAll("[data-del]").forEach(b => b.onclick = () => {
     const [kind, i] = b.dataset.del.split("."), list = kind === "h" ? D.shifts : kind === "o" ? D.outlets : D.staff, item = list[+i];
     if (kind === "w" && workerHasData(D, item.id)) return fail("hasData");
@@ -849,8 +868,8 @@ function bindSettings() {
 document.addEventListener("click", e => { if (dragged) return; if (!$("pop").contains(e.target)) closePop(); });
 document.addEventListener("mouseup", () => { if (drag && drag.moved && multi(rangeBox())) { dragged = true; setTimeout(() => { dragged = false; }, 0); render(); openPop(); } drag = null; });
 document.addEventListener("keydown", e => {
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && e.target.tagName !== "INPUT") { undo(); e.preventDefault(); return; }
-  if (!cur || ui.view !== "plan" || ["INPUT", "SELECT"].includes(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !["INPUT", "TEXTAREA"].includes(e.target.tagName)) { undo(); e.preventDefault(); return; }
+  if (!cur || ui.view !== "plan" || ["INPUT", "SELECT", "TEXTAREA"].includes(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
   const order = rowOrder(), nd = mdays(ui.year, ui.month), box = rangeBox(), many = multi(box);
   const near = (p, dr, dc) => ({ id: order[Math.max(0, Math.min(order.length - 1, order.indexOf(p.id) + dr))], ds: iso(ui.year, ui.month, Math.max(1, Math.min(nd, +p.ds.slice(8) + dc))) });
   const move = (dr, dc, ext) => {        // с Shift — растянуть выделение, без него — перейти
