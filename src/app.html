@@ -145,7 +145,7 @@ const T = {
     worker: "İşçi", hours: "Ay üzrə saat", norm: "Ayın norması", rest: "Dövrün qalığı", people: "nəfər", daysW: "Gün", night: "Gecə saatları", holH: "Bayram saatları",
     none: "✓ Pozuntu yoxdur", probs: n => `Düzəldilməli: ${n}`,
     off: "İstirahət günü", vac: "Məzuniyyət", sick: "Xəstəlik", unpaid: "Ödənişsiz", noshow: "İşə gəlməmə", lgNo: "üzrsüz işə gəlməmə", fact: "Faktiki vaxt (plandan fərqlidirsə):", reset: "Plan vaxtına qaytar", now: "İndi:",
-    restBefore: r => `əvvəlki növbədən sonra istirahət ${r} saat`, restAfter: r => `sabahkı növbəyədək istirahət ${r} saat`, minorNo: "18 yaşadək — gecə saatları olmaz", abs: { M: "M", X: "X", O: "Ö", N: "İG" },
+    restBefore: r => `əvvəlki növbədən sonra istirahət ${r} saat`, restAfter: r => `sabahkı növbəyədək istirahət ${r} saat`, minorNo: "18 yaşadək — gecə saatları olmaz", earliest: (v, mr) => `Bu gün ən tez ${v} (dünənki növbədən sonra ${mr} saat istirahət).`, earliestNo: "Bu gün növbə qoymaq olmaz: dünənki növbədən sonra istirahət müddəti çatmır.", abs: { M: "M", X: "X", O: "Ö", N: "İG" },
     pRest: (n, d, r, a, b, mr) => `<b>${n}, ${d}</b>: növbədən əvvəl istirahət ${r} saat — ən azı ${mr} saat olmalıdır. Əvvəlki növbənin sonu ${a}, bu növbənin başlanğıcı ${b}.`,
     pLong: (n, d, h, mx) => `<b>${n}, ${d}</b>: gün ərzində ${h} saat — ${mx} saatdan çox olmaz.`,
     pMinor: (n, d, h) => `<b>${n}, ${d}</b>: işçinin 18 yaşı tamam olmayıb, növbədə isə ${h} gecə saatı var (22:00–06:00). Gecə işi qadağandır.`,
@@ -191,7 +191,7 @@ const T = {
     worker: "Работник", hours: "Часов за месяц", norm: "Норма месяца", rest: "Остаток периода", people: "чел.", daysW: "Дней", night: "Ночные часы", holH: "Праздничные часы",
     none: "✓ Нарушений нет", probs: n => `Нужно исправить: ${n}`,
     off: "Выходной", vac: "Отпуск", sick: "Больничный", unpaid: "Без оплаты", noshow: "Неявка", lgNo: "неявка без причины", fact: "Фактическое время (если отличалось от плана):", reset: "Вернуть плановое время", now: "Сейчас:",
-    restBefore: r => `после вчерашней смены отдых ${r} ч`, restAfter: r => `до завтрашней смены отдых ${r} ч`, minorNo: "до 18 лет — ночные часы нельзя", abs: { M: "ОТ", X: "Б", O: "А", N: "НН" },
+    restBefore: r => `после вчерашней смены отдых ${r} ч`, restAfter: r => `до завтрашней смены отдых ${r} ч`, minorNo: "до 18 лет — ночные часы нельзя", earliest: (v, mr) => `Сегодня не раньше ${v} (отдых ${mr} ч после вчерашней смены).`, earliestNo: "Сегодня смену ставить нельзя: после вчерашней смены не набирается отдых.", abs: { M: "ОТ", X: "Б", O: "А", N: "НН" },
     pRest: (n, d, r, a, b, mr) => `<b>${n}, ${d}</b>: отдых перед сменой ${r} ч — нужно не меньше ${mr}. Предыдущая смена закончилась в ${a}, эта начинается в ${b}.`,
     pLong: (n, d, h, mx) => `<b>${n}, ${d}</b>: за день ${h} ч — больше ${mx} часов нельзя.`,
     pMinor: (n, d, h) => `<b>${n}, ${d}</b>: работнику нет 18 лет, а в смене ${h} ч ночного времени (22:00–06:00). Ночная работа запрещена.`,
@@ -524,6 +524,7 @@ function openPop() {
   const w = D.staff.find(x => x.id === cur.id), c = cellOf(D, cur.id, cur.ds) || {}, wk = work(c);
   const same = sh => c.c === String(sh.code) && c.ps === sh.start && c.pe === sh.end && (c.b || 0) === (Number(sh.brk) || 0);
   let h = `<h3>${esc(w.name)} — ${dlabel(cur.ds)}</h3>`;
+  const es = earliestStart(D, cur.id, cur.ds); if (es !== null) h += `<div class="cur"><b>${es >= 24 ? t.earliestNo : t.earliest(fmtT(es), D.minRest)}</b></div>`;   // считается от фактического конца вчерашней смены
   if (wk && !D.shifts.some(same)) h += `<div class="cur">${t.now} <b>${esc(c.c)}</b> · ${c.ps}–${c.pe}</div>`;
   h += `<div class="opts">`;
   for (const sh of D.shifts) {

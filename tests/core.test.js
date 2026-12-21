@@ -245,3 +245,12 @@ test("сравнение номеров версий программы", () => 
   for (const [a, b] of [["1.10.0", "1.9.3"], ["2.0.0", "1.99.99"], ["1.4.1", "1.4.0"], ["1.5", "1.4.9"], ["1.4.0.1", "1.4.0"]]) { assert.strictEqual(c.newerVersion(a, b), true, a); assert.strictEqual(c.newerVersion(b, a), false, a); }
   for (const [a, b] of [["1.4.0", "1.4.0"], ["1.4", "1.4.0"], ["", "1.4.0"], ["abc", "1.0.0"], ["1.x.0", "1.0.0"], ["9.9.9", "undefined"]]) assert.strictEqual(c.newerVersion(a, b), false, a);
 });
+test("с какого часа можно начинать после вчерашней смены: по фактическому концу", () => {
+  const D = base(); assert.strictEqual(c.earliestStart(D, 1, "2026-10-11"), null);
+  put(D, 1, "2026-10-10", "7"); assert.strictEqual(c.earliestStart(D, 1, "2026-10-11"), 11.5);                      // 15:00–23:30 → не раньше 11:30
+  put(D, 1, "2026-10-10", "7", { e: "01:00" }); assert.strictEqual(c.earliestStart(D, 1, "2026-10-11"), 13);        // по факту до 01:00 → не раньше 13:00
+  put(D, 1, "2026-10-10", "1"); assert.strictEqual(c.earliestStart(D, 1, "2026-10-11"), 3.5);                       // 07:00–15:30 → с 03:30
+  put(D, 1, "2026-10-10", "1", { e: "11:00" }); assert.strictEqual(c.earliestStart(D, 1, "2026-10-11"), null);      // ушёл в 11:00 — завтра когда угодно
+  put(D, 1, "2026-10-10", "N", { e: "12:30" }); assert.strictEqual(c.earliestStart(D, 1, "2026-10-11"), 24.5);      // ночная до 12:30 следующего дня — сегодня нельзя
+  D.cells["1|2026-10-10"] = { a: "M" }; assert.strictEqual(c.earliestStart(D, 1, "2026-10-11"), null);
+});
