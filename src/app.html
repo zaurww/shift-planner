@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Növbə qrafiki</title>
+<style>
+  :root { --line:#d0d4da; --ink:#1c2430; --muted:#667085; --bad:#ffb3b3; --badink:#a30000; --ok:#1a7f37; --we:#eceef1; --hol:#ffe1e1; --abs:#dbe9ff; --accent:#1f5fbf; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.35 "Segoe UI", Arial, sans-serif; color:var(--ink); background:#f6f7f9; }
+  header { background:#fff; border-bottom:1px solid var(--line); padding:8px 16px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; position:sticky; top:0; z-index:30; }
+  header h1 { font-size:17px; margin:0 10px 0 0; }
+  button { font:inherit; padding:6px 12px; border:1px solid var(--line); background:#fff; border-radius:6px; cursor:pointer; }
+  button:hover { background:#f0f3f8; }
+  button.on, button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  button.small { padding:2px 8px; font-size:12.5px; }
+  button:disabled { opacity:.45; cursor:default; }
+  .month { display:flex; align-items:center; gap:6px; font-weight:600; font-size:16px; }
+  .month span { min-width:150px; text-align:center; }
+  .spacer { flex:1; }
+  #fstat { font-size:12.5px; color:var(--muted); max-width:420px; }
+  #fstat.warn { color:var(--badink); font-weight:600; }
+  #err { display:none; background:#a30000; color:#fff; padding:8px 16px; font-size:13px; }
+  #ask { display:none; background:#fff6d6; border-bottom:1px solid #e2c761; padding:8px 16px; position:sticky; top:0; z-index:29; }
+  #ask button { margin-left:8px; }
+  main { padding:12px 16px 60px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:8px; padding:10px 14px; margin-bottom:12px; }
+  .card h2 { font-size:14px; margin:0 0 6px; }
+  .card.note { background:#fff6d6; border-color:#e2c761; }
+  .card.msg { background:#fff1f1; border-color:#e7a1a1; color:var(--badink); font-weight:600; position:sticky; top:52px; z-index:20; }
+  .problems.none h2 { color:var(--ok); margin:0; }
+  .problems ul { margin:0; padding-left:18px; max-height:150px; overflow:auto; }
+  .problems li { margin:3px 0; }
+  .problems li.go { cursor:pointer; } .problems li.go:hover { text-decoration:underline; }
+  .problems li b { color:var(--badink); }
+  .legend { display:flex; flex-wrap:wrap; gap:14px; margin:0 0 10px; color:var(--muted); font-size:12.5px; }
+  .legend i { display:inline-block; width:14px; height:14px; border:1px solid var(--line); vertical-align:-3px; margin-right:5px; border-radius:3px; }
+  .wrap { overflow:auto; background:#fff; border:1px solid var(--line); border-radius:8px; max-height:calc(100vh - 250px); }
+  table { border-collapse:separate; border-spacing:0; }
+  th, td { border-right:1px solid var(--line); border-bottom:1px solid var(--line); padding:0; text-align:center; white-space:nowrap; }
+  thead th { position:sticky; top:0; background:#f1f3f6; z-index:12; font-weight:600; font-size:12px; padding:4px 6px; }
+  th.name, td.name { position:sticky; left:0; background:#fff; z-index:11; text-align:left; padding:4px 10px; min-width:230px; }
+  thead th.name { z-index:14; background:#f1f3f6; }
+  td.name small { display:block; color:var(--muted); font-size:11.5px; }
+  tr.group td { background:#e8eef9; font-weight:600; font-size:12px; color:#2b3a55; height:24px; }
+  tr.group td.low { background:var(--bad); color:var(--badink); }
+  td.day { width:34px; min-width:34px; height:34px; cursor:pointer; font-weight:600; font-size:14px; position:relative; }
+  thead th.d { padding:4px 0; width:34px; min-width:34px; }
+  td.day:hover, td.day.cur { outline:2px solid var(--accent); outline-offset:-2px; }
+  .we { background:var(--we); } .hol { background:var(--hol); }
+  td.day.abs { background:var(--abs); color:#1d4a8f; font-size:12px; }
+  td.day.bad { background:var(--bad); color:var(--badink); }
+  td.day.out { background:repeating-linear-gradient(45deg,#f3f3f3,#f3f3f3 4px,#e4e4e4 4px,#e4e4e4 8px); cursor:default; }
+  td.day.fact::after { content:""; position:absolute; right:3px; top:3px; width:6px; height:6px; border-radius:50%; background:var(--accent); }
+  td.day.hrs { font-weight:400; font-size:12px; }
+  table.closed td.day { cursor:default; }
+  td.sum, th.sum { padding:4px 8px; min-width:64px; font-variant-numeric:tabular-nums; }
+  td.sum.bad { background:var(--bad); color:var(--badink); font-weight:700; }
+  #pop { position:absolute; z-index:50; background:#fff; border:1px solid #9aa4b2; border-radius:10px; box-shadow:0 8px 30px rgba(0,0,0,.18); padding:12px; width:390px; display:none; }
+  #pop h3 { margin:0 0 4px; font-size:14px; } #pop .cur { color:var(--muted); font-size:12.5px; margin-bottom:8px; }
+  #pop .opts { display:grid; gap:5px; }
+  #pop .opts button { text-align:left; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  #pop button.sel { border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); }
+  #pop .opts button.warn { background:#fff1f1; border-color:#e7a1a1; }
+  #pop .opts button.warn em { color:var(--badink); font-style:normal; font-size:12px; text-align:right; }
+  #pop .row { display:flex; gap:6px; margin-top:6px; } #pop .row button { flex:1; }
+  #pop .fact { margin-top:10px; padding-top:8px; border-top:1px solid var(--line); font-size:12.5px; color:var(--muted); }
+  #pop .fact input { font:inherit; padding:3px 5px; width:96px; }
+  .hint { color:var(--muted); font-size:12.5px; margin-top:8px; }
+  table.pay td, table.pay th { padding:5px 10px; }
+  .set h2 { font-size:15px; margin:0 0 4px; } .set p { margin:0 0 8px; color:var(--muted); font-size:12.5px; }
+  .set table { margin-bottom:8px; } .set td, .set th { padding:3px 5px; border:0; text-align:left; font-size:12.5px; }
+  .set th { color:var(--muted); font-weight:600; }
+  .set input, .set select { font:inherit; padding:4px 6px; border:1px solid var(--line); border-radius:5px; background:#fffef2; }
+  .set input[type=checkbox] { width:16px; height:16px; }
+  .set .norms { color:var(--muted); font-size:12.5px; } .set .norms.bad { color:var(--badink); font-weight:600; }
+  .help ol { margin:4px 0 12px; padding-left:22px; } .help li { margin:3px 0; }
+  .printonly { display:none; }
+  @media print {
+    header, .legend, .hint, #pop, .problems, #err, #ask, .card.note { display:none !important; }
+    main { padding:0; } .wrap { max-height:none; overflow:visible; border:0; } body { background:#fff; font-size:11px; }
+    th.name, td.name, thead th { position:static; } td.day, thead th.d { width:24px; min-width:24px; height:22px; font-size:10px; } td.name { min-width:150px; }
+    .printonly { display:block; } .printonly h2 { font-size:14px; margin:0 0 8px; } .sign { margin-top:28px; font-size:12px; }
+    @page { size:landscape; margin:10mm; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title"></h1>
+  <div class="month"><button id="prev">◀</button><span id="mname"></span><button id="next">▶</button></div>
+  <button id="lock"></button>
+  <button id="vplan"></button><button id="vhours"></button><button id="vpay"></button><button id="vset"></button><button id="vhelp"></button>
+  <div class="spacer"></div>
+  <span id="fstat"></span>
+  <button id="undo"></button><button id="fopen"></button><button id="fnew"></button><button id="copy"></button><button id="csv"></button><button id="print"></button><button id="lang"></button>
+</header>
+<div id="err"></div>
+<div id="ask"></div>
+<main>
+  <div class="printonly"><h2 id="ptitle"></h2></div>
+  <div id="notes"></div>
+  <div class="card problems" id="problems"></div>
+  <div class="legend" id="legend"></div>
+  <div id="body"></div>
+  <div class="hint" id="hint"></div>
+  <div class="printonly sign" id="sign"></div>
+</main>
+<div id="pop"></div>
+<script>
+window.onerror = function (m, s, l) { var e = document.getElementById("err"); e.style.display = "block"; e.textContent = "JSERR: " + m + " (" + l + ")"; };
+const BUILD = "__BUILD__";
+const CALENDARS = __CALENDARS__;
+/*__CORE__*/
+
+// ---------- тексты ----------
+const T = {
+  az: { title: "Növbə qrafiki", months: ["Yanvar","Fevral","Mart","Aprel","May","İyun","İyul","Avqust","Sentyabr","Oktyabr","Noyabr","Dekabr"], wd: ["B","B.e","Ç.a","Ç","C.a","C","Ş"],
+    vplan: "Qrafik", vhours: "Tabel", vpay: "Əməkhaqqı üçün", vset: "Sazlamalar", vhelp: "Kömək",
+    undo: "↶ Geri al", fopen: "Məlumat faylını aç", fnew: "Məlumat faylı yarat", copy: "Ehtiyat nüsxə", csv: "Excel üçün yüklə", print: "Çap", lang: "Русский",
+    lock: "🔓 Ayı bağla", unlock: "🔒 Ay bağlıdır — aç", lockQ: mn => `${mn} ayı bağlansın? Növbələr və yekunlar dəyişikliklərdən qorunacaq.`, lockQV: (mn, n) => `${mn} ayında ${n} pozuntu qalıb. Yenə də bağlansın?`, unlockQ: mn => `${mn} ayı açılsın? Yekunlar cari sazlamalarla yenidən hesablanacaq.`,
+    closedNote: "Ay bağlıdır: dəyişiklik etmək olmaz. Düzəliş üçün yuxarıdakı «Ay bağlıdır — aç» düyməsini basın.", yes: "Bəli", no: "Xeyr",
+    emptyNote: "Hələ işçi yoxdur. «Məlumat faylını aç» düyməsi ilə faylı açın və ya «Sazlamalar» bölməsində iş yerlərini, növbələri və işçiləri daxil edin.",
+    fNone: "Fayl qoşulmayıb — məlumat yalnız bu brauzerdədir", fSaved: (n, t) => `Saxlanıldı: ${n}, ${t}`, fAsk: n => `«${n}» faylına icazə verin:`, fAskBtn: "Faylı qoş", fNoApi: "Bu brauzer faylı özü saxlaya bilmir — «Ehtiyat nüsxə» düyməsindən istifadə edin (Chrome və ya Edge tövsiyə olunur)", fErr: "Faylı saxlamaq alınmadı — «Ehtiyat nüsxə» düyməsini basın",
+    fBad: "Bu fayl proqramın məlumat faylı deyil və ya zədələnib — yüklənmədi", fConflict: n => `«${n}» faylı başqa yerdə dəyişdirilib.`, fTheirs: "Fayldan yüklə", fMine: "Mənim variantımı yaz",
+    worker: "İşçi", hours: "Ay üzrə saat", norm: "Ayın norması", rest: "Dövrün qalığı", people: "nəfər", daysW: "Gün", night: "Gecə saatları", holH: "Bayram saatları",
+    none: "✓ Pozuntu yoxdur", probs: n => `Düzəldilməli: ${n}`,
+    off: "İstirahət günü", vac: "Məzuniyyət", sick: "Xəstəlik", unpaid: "Ödənişsiz", fact: "Faktiki vaxt (plandan fərqlidirsə):", reset: "Plan vaxtına qaytar", now: "İndi:",
+    restBefore: r => `əvvəlki növbədən sonra istirahət ${r} saat`, restAfter: r => `sabahkı növbəyədək istirahət ${r} saat`, minorNo: "18 yaşadək — gecə saatları olmaz", abs: { M: "M", X: "X", O: "Ö" },
+    pRest: (n, d, r, a, b, mr) => `<b>${n}, ${d}</b>: növbədən əvvəl istirahət ${r} saat — ən azı ${mr} saat olmalıdır. Əvvəlki növbənin sonu ${a}, bu növbənin başlanğıcı ${b}.`,
+    pLong: (n, d, h, mx) => `<b>${n}, ${d}</b>: gün ərzində ${h} saat — ${mx} saatdan çox olmaz.`,
+    pMinor: (n, d, h) => `<b>${n}, ${d}</b>: işçinin 18 yaşı tamam olmayıb, növbədə isə ${h} gecə saatı var (22:00–06:00). Gecə işi qadağandır.`,
+    pOver: (n, h, nr, x) => `<b>${n}</b>: uçot dövrü üzrə ${h} saat, norma ${nr} — ${x} saat artıqdır. Bu dövrdə növbələri azaldın.`,
+    pLow: (o, k, mn) => `<b>${o}</b>: ${k} gündə işçi sayı minimumdan (${mn}) azdır — yuxarıdakı qırmızı rəqəmlərə baxın.`,
+    noCal: y => `${y}-ci ilin istehsalat təqvimi daxil edilməyib: bayramlar nəzərə alınmır, normalar səhv ola bilər. «Sazlamalar» → «İstehsalat təqvimi».`,
+    lgBad: "pozuntu (səbəbi yuxarıda yazılıb)", lgWe: "istirahət günü", lgHol: "bayram günü", lgAbs: "məzuniyyət / xəstəlik", lgFact: "faktiki vaxt plandan fərqlidir", lgOut: "işçi ştatda deyil",
+    hint: "Xanaya klikləyin və növbəni seçin. Klaviatura: növbənin kodu — növbəni yazır və sağa keçir, Delete — istirahət günü, oxlar — hərəkət, Enter — seçim pəncərəsi, Ctrl+Z — geri al.",
+    pay: ["Ayın norması", "İşlənib", "Normaya nisbətən", "Gecə saatları", "Bayram saatları", "onlardan norma daxilində", "onlardan normadan artıq", "Dövrün norması", "Dövr üzrə saat", "Dövr normasından artıq", "İş vaxtından artıq iş (ödənilməli)"],
+    payNote: "Aylıq vəzifə maaşı tam ödənilir. Bayram saatları: aylıq norma daxilində — maaşdan əlavə bir saatlıq maaş, normadan artıq — iki saatlıq maaş (ƏM 164.1). İş vaxtından artıq iş yalnız uçot dövrünün son ayında və ya işdən çıxma ayında hesablanır (ƏM 165.1); artıq ikiqat ödənilmiş bayram saatları ondan çıxılır — bu qayda əmək müqaviləsində yazılmalıdır.",
+    tabelTitle: (o, mn, y) => `${o} — İş vaxtının uçotu tabeli: ${mn} ${y}-ci il`, planTitle: (o, mn, y) => `${o} — Növbə qrafiki: ${mn} ${y}-ci il`, sign: "Tərtib etdi: ____________________          Rəhbər: ____________________",
+    sGeneral: "Ümumi", sOrg: "Təşkilat", sPeriod: "Uçot dövrü", sP1: "ay", sP3: "rüb", sP6: "yarımil", sP12: "il", sMinRest: "Növbələr arasında ən az istirahət, saat", sMaxDay: "Gündəlik işin ən uzun müddəti, saat",
+    sShifts: "Növbələr", sShiftsP: "Vaxtı dəyişsəniz, bu yalnız bundan sonra qoyulan növbələrə təsir edir: artıq qoyulmuş növbələr əvvəlki vaxtı ilə qalır.",
+    sCode: "Kod", sStart: "Başlanğıc", sEnd: "Son", sBrk: "Fasilə, dəq", sHours: "İş saatı", sNext: "Növbəti gün ən tez", sAny: "istənilən vaxt",
+    sOutlets: "İş yerləri", sOName: "Adı", sOMin: "Gündə ən azı neçə nəfər (0 — yoxlanılmır)",
+    sStaff: "İşçilər", sStaffP: "İşdən çıxan işçini silməyin — işdən çıxma tarixini yazın. Bağlanmış ayların yekunları bu cədvəldəki dəyişikliklərdən asılı deyil.",
+    sName: "S.A.A.", sPos: "Vəzifəsi", sOutlet: "İş yeri", sHire: "İşə qəbul", sLeave: "İşdən çıxma", sRate: "Ştat vahidi", sWeek: "Həftə, saat", sMinor: "18 yaşadək",
+    sAdd: "+ Əlavə et", sDel: "Sil", sDelQ: n => `«${n}» silinsin?`,
+    sCal: "İstehsalat təqvimi", sCalP: "Tarixlər «gün.ay» şəklində, vergüllə ayrılır. İllik norma rəsmi rəqəmlə üst-üstə düşməlidir. Bağlanmış aylar dəyişmir.",
+    sHol: "İş günü hesab edilməyən bayram günləri", sMourn: "Ümumxalq hüzn günü", sOff: "Köçürülmüş istirahət günləri", sYearNorm: (y, n, a) => `${y}: illik norma ${n} saat; aylar üzrə: ${a}`, sCheckBad: c => ` — rəsmi rəqəm ${c} saatdır, tarixləri yoxlayın!`, sAddYear: y => `+ ${y}-ci ili əlavə et`,
+    sSnap: "Günlük ehtiyat nüsxələr", sSnapP: "Proqram hər gün ilk dəyişiklikdən əvvəlki vəziyyəti özü yadda saxlayır (bu brauzerdə, 14 gün).", sRestore: "Qaytar", sRestoreQ: d => `${d} tarixinin əvvəlindəki vəziyyət qaytarılsın? Bunu «Geri al» ilə ləğv etmək olar.`, sNoSnap: "Hələ nüsxə yoxdur.", sBuild: "Proqramın versiyası",
+    e: { empty: "Boş saxlamaq olmaz.", dupCode: "Belə kodlu növbə artıq var.", codeLong: "Kod ən çoxu 3 işarə ola bilər.", time: "Vaxt səhvdir: başlanğıc və son fərqli olmalıdır.", tooLong: "Növbə gündəlik işin ən uzun müddətindən çoxdur.", brk: "Fasilə 0-dan 180 dəqiqəyədək olmalıdır.", dupName: "Belə adlı iş yeri artıq var.", dupWorker: "Belə adlı işçi artıq siyahıdadır.", rate: "Ştat vahidi 0,1-dən 1-dək olmalıdır.", date: "Tarix səhvdir.", dates: "İşdən çıxma tarixi işə qəbul tarixindən əvvəl ola bilməz.", cellsBefore: "İşə qəbul tarixindən əvvəl qrafikdə qeydlər var — əvvəlcə onları silin.", cellsAfter: "İşdən çıxma tarixindən sonra qrafikdə qeydlər var — əvvəlcə onları silin.", range: "Yolverilməz qiymət.", minRest: "Növbələr arasında istirahət 12 saatdan az ola bilməz (ƏM 103.4).", maxDay: "Gündəlik iş 12 saatdan çox ola bilməz (ƏM 96.1).", calDate: x => `Tarix anlaşılmadı: ${x}. Nümunə: 1.01, 20.01`, hasData: "Bu işçinin qrafikdə qeydləri var — silmək əvəzinə işdən çıxma tarixini yazın.", outletUsed: "Bu iş yerində işçilər var — silmək olmaz." },
+    help: [["Ayda bir dəfə — qrafik", ["Ayı seçin (◀ ▶).", "İşçinin sətrində günün xanasına klikləyin və növbəni seçin. Boş xana — istirahət günü.", "Növbənin yanında qırmızı yazı varsa, onu qoymaq olmaz — səbəbi orada yazılıb.", "Yuxarıdakı «Düzəldilməli» siyahısı boş olmalıdır. Cümləyə klikləsəniz, proqram həmin xananı göstərəcək.", "«Çap» düyməsi ilə qrafiki çap edin və işçiləri tanış edin."]],
+           ["Ay ərzində", ["İşçi plandan fərqli işləyibsə (gec bağlanıb, tez gedib), xanaya klikləyin və faktiki vaxtı yazın.", "Məzuniyyət, xəstəlik, ödənişsiz gün — eyni pəncərədən seçilir. Həmin günlər üçün norma azalır.", "İşə gəlməyib — «İstirahət günü» seçin; əvəz edən işçiyə növbə qoyun."]],
+           ["Ayın sonu", ["«Tabel» — iş saatları gün-gün. «Çap» və ya «Excel üçün yüklə».", "«Əməkhaqqı üçün» — mühasib üçün xülasə: norma, saatlar, gecə və bayram saatları, dövrün sonunda iş vaxtından artıq iş.", "Tabel mühasibə verildikdən sonra «Ayı bağla» düyməsini basın: ay təsadüfi dəyişikliklərdən qorunacaq."]],
+           ["Məlumatın saxlanması", ["Bir dəfə «Məlumat faylı yarat» düyməsini basın və faylı seçdiyiniz qovluqda saxlayın (məsələn, OneDrive). Bundan sonra hər dəyişiklik həmin fayla özü yazılır.", "Proqramı yenidən açanda «Faylı qoş» düyməsi görünərsə, onu basın.", "Başqa kompüterdə işləmək üçün məlumat faylını ora köçürün və «Məlumat faylını aç» basın.", "Eyni məlumat faylı ilə eyni vaxtda yalnız bir nəfər işləməlidir.", "Səhv etdinizsə: «Geri al» (Ctrl+Z); köhnə vəziyyət — «Sazlamalar» → «Günlük ehtiyat nüsxələr»."]],
+           ["Yeni işçi, yeni növbə", ["«Sazlamalar» bölməsində işçiləri, növbələri və iş yerlərini dəyişmək olar.", "İşdən çıxan işçini silməyin — işdən çıxma tarixini yazın."]]] },
+  ru: { title: "График смен", months: ["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"], wd: ["Вс","Пн","Вт","Ср","Чт","Пт","Сб"],
+    vplan: "График", vhours: "Табель", vpay: "Для зарплаты", vset: "Настройки", vhelp: "Справка",
+    undo: "↶ Отменить", fopen: "Открыть файл данных", fnew: "Создать файл данных", copy: "Резервная копия", csv: "Скачать для Excel", print: "Печать", lang: "Azərbaycanca",
+    lock: "🔓 Закрыть месяц", unlock: "🔒 Месяц закрыт — открыть", lockQ: mn => `Закрыть ${mn}? Смены и итоги будут защищены от изменений.`, lockQV: (mn, n) => `В месяце ${mn} осталось нарушений: ${n}. Всё равно закрыть?`, unlockQ: mn => `Открыть ${mn}? Итоги будут пересчитаны по текущим настройкам.`,
+    closedNote: "Месяц закрыт: изменения запрещены. Чтобы исправить, нажмите вверху «Месяц закрыт — открыть».", yes: "Да", no: "Нет",
+    emptyNote: "Работников пока нет. Откройте файл данных кнопкой «Открыть файл данных» или внесите точки, смены и работников в «Настройках».",
+    fNone: "Файл не подключён — данные только в этом браузере", fSaved: (n, t) => `Сохранено: ${n}, ${t}`, fAsk: n => `Разрешите доступ к файлу «${n}»:`, fAskBtn: "Подключить файл", fNoApi: "Этот браузер не умеет сам сохранять файл — пользуйтесь кнопкой «Резервная копия» (лучше Chrome или Edge)", fErr: "Не удалось сохранить файл — нажмите «Резервная копия»",
+    fBad: "Это не файл данных программы или он повреждён — не загружен", fConflict: n => `Файл «${n}» изменён в другом месте.`, fTheirs: "Загрузить из файла", fMine: "Записать мою версию",
+    worker: "Работник", hours: "Часов за месяц", norm: "Норма месяца", rest: "Остаток периода", people: "чел.", daysW: "Дней", night: "Ночные часы", holH: "Праздничные часы",
+    none: "✓ Нарушений нет", probs: n => `Нужно исправить: ${n}`,
+    off: "Выходной", vac: "Отпуск", sick: "Больничный", unpaid: "Без оплаты", fact: "Фактическое время (если отличалось от плана):", reset: "Вернуть плановое время", now: "Сейчас:",
+    restBefore: r => `после вчерашней смены отдых ${r} ч`, restAfter: r => `до завтрашней смены отдых ${r} ч`, minorNo: "до 18 лет — ночные часы нельзя", abs: { M: "ОТ", X: "Б", O: "А" },
+    pRest: (n, d, r, a, b, mr) => `<b>${n}, ${d}</b>: отдых перед сменой ${r} ч — нужно не меньше ${mr}. Предыдущая смена закончилась в ${a}, эта начинается в ${b}.`,
+    pLong: (n, d, h, mx) => `<b>${n}, ${d}</b>: за день ${h} ч — больше ${mx} часов нельзя.`,
+    pMinor: (n, d, h) => `<b>${n}, ${d}</b>: работнику нет 18 лет, а в смене ${h} ч ночного времени (22:00–06:00). Ночная работа запрещена.`,
+    pOver: (n, h, nr, x) => `<b>${n}</b>: за учётный период ${h} ч, норма ${nr} — превышение ${x} ч. Снимите смены в этом периоде.`,
+    pLow: (o, k, mn) => `<b>${o}</b>: в ${k} дн. людей меньше минимума (${mn}) — см. красные числа в строке точки.`,
+    noCal: y => `Производственный календарь ${y} года не внесён: праздники не учитываются, нормы могут быть неверными. «Настройки» → «Производственный календарь».`,
+    lgBad: "нарушение (причина написана вверху)", lgWe: "выходной", lgHol: "праздник", lgAbs: "отпуск / больничный", lgFact: "фактическое время отличается от плана", lgOut: "работник не в штате",
+    hint: "Щёлкните по ячейке и выберите смену. С клавиатуры: код смены — ставит смену и переходит вправо, Delete — выходной, стрелки — переход, Enter — окно выбора, Ctrl+Z — отменить.",
+    pay: ["Норма месяца", "Отработано", "К норме", "Ночные часы", "Праздничные часы", "из них в пределах нормы", "из них сверх нормы", "Норма периода", "Часов за период", "Превышение нормы периода", "Сверхурочные к оплате"],
+    payNote: "Оклад за месяц выплачивается полностью. Праздничные часы: в пределах нормы месяца — оклад плюс одна часовая ставка, сверх нормы — плюс две (ст. 164.1 ТК). Сверхурочные считаются только в последнем месяце учётного периода или в месяце увольнения (ст. 165.1); праздничные часы, уже оплаченные вдвойне, из них вычитаются — это правило нужно записать в трудовом договоре.",
+    tabelTitle: (o, mn, y) => `${o} — Табель учёта рабочего времени: ${mn} ${y} года`, planTitle: (o, mn, y) => `${o} — График смен: ${mn} ${y} года`, sign: "Составил: ____________________          Руководитель: ____________________",
+    sGeneral: "Общее", sOrg: "Организация", sPeriod: "Учётный период", sP1: "месяц", sP3: "квартал", sP6: "полугодие", sP12: "год", sMinRest: "Наименьший отдых между сменами, ч", sMaxDay: "Наибольшая работа за день, ч",
+    sShifts: "Смены", sShiftsP: "Изменение времени действует только на смены, которые будут поставлены после него: уже поставленные остаются с прежним временем.",
+    sCode: "Код", sStart: "Начало", sEnd: "Конец", sBrk: "Перерыв, мин", sHours: "Часов работы", sNext: "На следующий день не раньше", sAny: "в любое время",
+    sOutlets: "Точки", sOName: "Название", sOMin: "Минимум человек в день (0 — не проверять)",
+    sStaff: "Работники", sStaffP: "Уволенного не удаляйте — поставьте дату увольнения. Итоги закрытых месяцев от изменений в этой таблице не зависят.",
+    sName: "ФИО", sPos: "Должность", sOutlet: "Точка", sHire: "Дата приёма", sLeave: "Дата увольнения", sRate: "Ставка (доля)", sWeek: "Неделя, ч", sMinor: "До 18 лет",
+    sAdd: "+ Добавить", sDel: "Удалить", sDelQ: n => `Удалить «${n}»?`,
+    sCal: "Производственный календарь", sCalP: "Даты в виде «день.месяц», через запятую. Норма года должна совпасть с официальной цифрой. Закрытые месяцы не меняются.",
+    sHol: "Нерабочие праздничные дни", sMourn: "День всенародной скорби", sOff: "Перенесённые выходные", sYearNorm: (y, n, a) => `${y}: норма года ${n} ч; по месяцам: ${a}`, sCheckBad: c => ` — официальная цифра ${c} ч, проверьте даты!`, sAddYear: y => `+ Добавить ${y} год`,
+    sSnap: "Резервные копии по дням", sSnapP: "Программа сама запоминает состояние перед первым изменением каждого дня (в этом браузере, 14 дней).", sRestore: "Вернуть", sRestoreQ: d => `Вернуть состояние на начало ${d}? Это можно отменить кнопкой «Отменить».`, sNoSnap: "Копий пока нет.", sBuild: "Версия программы",
+    e: { empty: "Нельзя оставить пустым.", dupCode: "Смена с таким кодом уже есть.", codeLong: "Код — не длиннее 3 знаков.", time: "Время неверное: начало и конец должны различаться.", tooLong: "Смена длиннее наибольшей работы за день.", brk: "Перерыв — от 0 до 180 минут.", dupName: "Точка с таким названием уже есть.", dupWorker: "Работник с таким именем уже есть в списке.", rate: "Ставка — от 0,1 до 1.", date: "Дата неверная.", dates: "Дата увольнения не может быть раньше даты приёма.", cellsBefore: "В графике есть записи раньше даты приёма — сначала уберите их.", cellsAfter: "В графике есть записи позже даты увольнения — сначала уберите их.", range: "Недопустимое значение.", minRest: "Отдых между сменами не может быть меньше 12 часов (ст. 103.4 ТК).", maxDay: "Работа за день не может быть больше 12 часов (ст. 96.1 ТК).", calDate: x => `Дата не распознана: ${x}. Пример: 1.01, 20.01`, hasData: "У этого работника есть записи в графике — вместо удаления поставьте дату увольнения.", outletUsed: "На этой точке есть работники — удалить нельзя." },
+    help: [["Раз в месяц — график", ["Выберите месяц (◀ ▶).", "В строке работника щёлкните по ячейке дня и выберите смену. Пустая ячейка — выходной.", "Если рядом со сменой красная надпись, ставить её нельзя — причина написана там же.", "Список «Нужно исправить» вверху должен быть пустым. Щелчок по фразе покажет нужную ячейку.", "Кнопкой «Печать» распечатайте график и ознакомьте работников."]],
+           ["В течение месяца", ["Работник отработал не по плану (закрылись позже, ушёл раньше) — щёлкните по ячейке и впишите фактическое время.", "Отпуск, больничный, день без оплаты выбираются в том же окне. На эти дни норма уменьшается.", "Не вышел — выберите «Выходной»; заменившему поставьте смену."]],
+           ["Конец месяца", ["«Табель» — часы по дням. «Печать» или «Скачать для Excel».", "«Для зарплаты» — свод для бухгалтера: норма, часы, ночные и праздничные часы, в конце периода — сверхурочные.", "Когда табель передан бухгалтеру, нажмите «Закрыть месяц»: он будет защищён от случайных изменений."]],
+           ["Где хранятся данные", ["Один раз нажмите «Создать файл данных» и сохраните файл в выбранной папке (например, OneDrive). После этого каждое изменение само записывается в этот файл.", "Если при следующем открытии программы появилась кнопка «Подключить файл» — нажмите её.", "Чтобы работать на другом компьютере, перенесите туда файл данных и нажмите «Открыть файл данных».", "С одним файлом данных одновременно должен работать один человек.", "Ошиблись — «Отменить» (Ctrl+Z); состояние прошлых дней — «Настройки» → «Резервные копии по дням»."]],
+           ["Новый работник, новая смена", ["В «Настройках» меняются работники, смены и точки.", "Уволенного не удаляйте — поставьте дату увольнения."]]] } };
+
+// ---------- состояние ----------
+const APP = "shift-planner", KEY = "shift-planner-data", LKEY = "shift-planner-lang";
+const calDefaults = () => { const c = {}; for (const [y, v] of Object.entries(CALENDARS)) c[y] = { hol: v.hol.slice(), mourn: v.mourn.slice(), off: v.off.slice() }; return c; };
+const fresh = () => Object.assign(emptyData(), { cal: calDefaults() });
+function parseWrapped(text) {            // текст файла данных → {D, saved} или null, если файл не наш или повреждён
+  let raw; try { raw = JSON.parse(text); } catch (e) { return null; }
+  const d = migrate(raw); if (!d || validate(d).length) return null;
+  for (const [y, v] of Object.entries(calDefaults())) if (!d.cal[y]) d.cal[y] = v;      // новая версия программы приносит новые календари
+  return { D: d, saved: (raw && raw.saved) || "" };
+}
+let D = fresh(), stamp = "";
+const today = new Date();
+let ui = { lang: localStorage.getItem(LKEY) || "az", year: today.getFullYear(), month: today.getMonth() + 1, view: "plan" };
+{ const s = parseWrapped(localStorage.getItem(KEY) || ""); if (s) { D = s.D; stamp = s.saved; } }
+location.hash.slice(1).split("&").forEach(p => { const [k, v] = p.split("="); if (k === "lang" || k === "view") ui[k] = v; if (k === "month" || k === "year") ui[k] = +v; });
+let cur = null, fh = null, fstate = "none", fname = "", ftime = "", lastMod = 0, undoStack = [], saveTimer = null, setMsg = "", snaps = [];
+const $ = id => document.getElementById(id);
+const L = () => T[ui.lang];
+const num = x => String(r2(x)).replace(".", ",");
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const dlabel = ds => { const [, m, d] = ds.split("-").map(Number); return `${d} ${L().months[m - 1].toLowerCase()}`; };
+const byOutlet = () => { const names = D.outlets.map(o => o.name); const rest = [...new Set(D.staff.map(w => w.outlet))].filter(o => !names.includes(o)); return [...names, ...rest].map(o => ({ name: o, min: (D.outlets.find(x => x.name === o) || {}).min || 0, team: D.staff.filter(w => w.outlet === o) })).filter(g => g.team.length); };
+const visible = w => { const a = iso(ui.year, ui.month, 1), b = iso(ui.year, ui.month, mdays(ui.year, ui.month)); return (!w.leave || w.leave >= a) && (!w.hire || w.hire <= b); };
+const closedNow = () => isClosed(D, ui.year, ui.month);
+const wrap = () => JSON.stringify({ app: APP, v: VERSION, saved: stamp, D }, null, 1);
+
+// ---------- хранение ----------
+function idb(mode, fn) { return new Promise(res => { try { const rq = indexedDB.open(APP, 1); rq.onupgradeneeded = () => rq.result.createObjectStore("kv"); rq.onsuccess = () => { const tx = rq.result.transaction("kv", mode), r = fn(tx.objectStore("kv")); tx.oncomplete = () => res(r && r.result); tx.onerror = () => res(null); }; rq.onerror = () => res(null); } catch (e) { res(null); } }); }
+async function loadSnaps() { const keys = (await idb("readonly", s => s.getAllKeys())) || []; snaps = keys.filter(k => String(k).startsWith("snap:")).sort().reverse(); }
+async function snapshot(json) {          // состояние перед первым изменением дня; храним 14 дней
+  const k = "snap:" + iso(new Date().getFullYear(), new Date().getMonth() + 1, new Date().getDate());
+  if (snaps.includes(k)) return; snaps.unshift(k);
+  await idb("readwrite", s => s.put(json, k));
+  for (const old of snaps.slice(14)) await idb("readwrite", s => s.delete(old));
+  snaps = snaps.slice(0, 14);
+}
+async function writeFile(force) {
+  if (!fh || (fstate !== "ok" && !force)) return;
+  try {
+    if (!force && lastMod && (await fh.getFile()).lastModified !== lastMod) { fstate = "conflict"; renderHeader(); return; }   // файл изменил кто-то другой
+    const w = await fh.createWritable(); await w.write(wrap()); await w.close();       // запись идёт во временный файл и подменяет основной целиком
+    lastMod = (await fh.getFile()).lastModified; fstate = "ok"; ftime = new Date().toLocaleTimeString().slice(0, 5);
+  } catch (e) { fstate = "err"; }
+  renderHeader();
+}
+function changed() {                     // после любого изменения данных
+  stamp = new Date().toISOString();
+  try { localStorage.setItem(KEY, wrap()); } catch (e) {}
+  clearTimeout(saveTimer); saveTimer = setTimeout(writeFile, 300);
+}
+function mutate(fn) { const before = JSON.stringify(D); snapshot(before); undoStack.push(before); if (undoStack.length > 60) undoStack.shift(); fn(); setMsg = ""; changed(); render(); }
+function undo() { if (!undoStack.length) return; D = JSON.parse(undoStack.pop()); changed(); closePop(); render(); }
+async function connect(handle, mode) {   // mode: "new" — записать текущее; "open" — взять из файла; "resume" — взять более свежее из двух
+  let got = null;
+  if (mode !== "new") { try { const f = await handle.getFile(); got = parseWrapped(await f.text()); lastMod = f.lastModified; } catch (e) {} if (!got) { fstate = "bad"; render(); return; } }
+  fh = handle; fname = handle.name; fstate = "ok";
+  await idb("readwrite", s => s.put(handle, "handle"));
+  if (got && (mode === "open" || got.saved >= stamp)) { if (mode === "open") undoStack.push(JSON.stringify(D)); D = got.D; stamp = got.saved; try { localStorage.setItem(KEY, wrap()); } catch (e) {} ftime = new Date().toLocaleTimeString().slice(0, 5); }
+  else await writeFile(true);            // в браузере версия свежее (программу закрыли раньше, чем файл успел записаться)
+  render();
+}
+const pickerOpts = { types: [{ description: "JSON", accept: { "application/json": [".json"] } }] };
+async function fileOpen() { if (!window.showOpenFilePicker) return loadFallback(); try { const [h] = await showOpenFilePicker(pickerOpts); if ((await h.requestPermission({ mode: "readwrite" })) === "granted") await connect(h, "open"); } catch (e) {} }
+async function fileNew() { if (!window.showSaveFilePicker) return backup(); try { const h = await showSaveFilePicker(Object.assign({ suggestedName: "novbe-qrafiki.json" }, pickerOpts)); lastMod = 0; await connect(h, "new"); } catch (e) {} }
+async function fileRegrant() { try { if ((await fh.requestPermission({ mode: "readwrite" })) === "granted") await connect(fh, "resume"); } catch (e) {} }
+function download(name, text, type) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
+function backup() { download(`novbe-qrafiki-${new Date().toISOString().slice(0, 10)}.json`, wrap(), "application/json"); }
+function loadText(text) { const got = parseWrapped(text); if (!got) { fstate = fh ? fstate : "bad"; setMsg = L().fBad; render(); return false; } undoStack.push(JSON.stringify(D)); D = got.D; if (fstate === "bad") fstate = "none"; changed(); render(); return true; }
+function loadFallback() { const i = document.createElement("input"); i.type = "file"; i.accept = ".json"; i.onchange = () => { const r = new FileReader(); r.onload = () => loadText(String(r.result)); r.readAsText(i.files[0]); }; i.click(); }
+(async () => {
+  await loadSnaps();
+  if (!window.showOpenFilePicker) { fstate = "noapi"; renderHeader(); return; }
+  const h = await idb("readonly", s => s.get("handle")); if (!h) return;
+  fh = h; fname = h.name;
+  try { if ((await h.queryPermission({ mode: "readwrite" })) === "granted") await connect(h, "resume"); else { fstate = "ask"; renderHeader(); } } catch (e) {}
+})();
+
+// ---------- вопрос с подтверждением ----------
+function ask(text, onYes) { const a = $("ask"), t = L(); a.innerHTML = `${esc(text)} <button class="primary small" id="askY">${t.yes}</button><button class="small" id="askN">${t.no}</button>`; a.style.display = "block"; $("askY").onclick = () => { a.style.display = "none"; onYes(); }; $("askN").onclick = () => { a.style.display = "none"; }; }
+
+// ---------- расчёт для экрана ----------
+function problems() {
+  const { year: y, month: m } = ui, t = L(), out = [];
+  for (const w of D.staff.filter(visible)) {
+    for (let d = 1; d <= mdays(y, m); d++) {
+      const ds = iso(y, m, d);
+      for (const v of violations(D, w, ds))
+        out.push({ id: w.id, ds, html: v.kind === "rest" ? t.pRest(esc(w.name), dlabel(ds), num(v.rest), fmtT(v.prevEnd), fmtT(v.start), D.minRest) : v.kind === "long" ? t.pLong(esc(w.name), dlabel(ds), num(v.hours), D.maxDay) : t.pMinor(esc(w.name), dlabel(ds), num(v.night)) });
+    }
+    const p = periodStat(D, w, y, m);
+    if (p.rest < 0) out.push({ id: w.id, ds: null, html: t.pOver(esc(w.name), num(p.hours), num(p.norm), num(-p.rest)) });
+  }
+  for (const g of byOutlet()) if (g.min > 0) {
+    const team = g.team.filter(visible); let k = 0;
+    for (let d = 1; d <= mdays(y, m); d++) if (team.filter(w => workOf(D, w.id, iso(y, m, d))).length < g.min) k++;
+    if (k && team.some(w => monthStat(D, w, y, m).days)) out.push({ id: null, ds: null, html: t.pLow(esc(g.name), k, g.min) });
+  }
+  return out;
+}
+const dcls = ds => { const ty = dayType(D, ds); return ty === "P" || ty === "S" ? "hol" : ty === "R" ? "" : "we"; };
+
+function renderHeader() {
+  const t = L();
+  document.documentElement.lang = ui.lang;
+  const ttl = (D.org ? D.org + " — " : "") + t.title;
+  $("title").textContent = ttl; document.title = ttl; $("mname").textContent = `${t.months[ui.month - 1]} ${ui.year}`;
+  for (const v of ["plan", "hours", "pay", "set", "help"]) { $("v" + v).textContent = t["v" + v]; $("v" + v).className = ui.view === v ? "on" : ""; }
+  for (const b of ["undo", "fopen", "fnew", "copy", "csv", "print", "lang"]) $(b).textContent = t[b];
+  $("lock").textContent = closedNow() ? t.unlock : t.lock; $("lock").style.display = D.staff.length ? "" : "none";
+  $("undo").disabled = !undoStack.length;
+  $("csv").style.display = ui.view === "hours" || ui.view === "pay" ? "" : "none";
+  $("print").style.display = ui.view === "plan" || ui.view === "hours" || ui.view === "pay" ? "" : "none";
+  const fs = $("fstat");
+  fs.className = fstate === "ok" ? "" : "warn";
+  if (fstate === "ok") fs.textContent = t.fSaved(fname, ftime);
+  else if (fstate === "ask") fs.innerHTML = `${esc(t.fAsk(fname))} <button class="small primary" id="regrant">${t.fAskBtn}</button>`;
+  else if (fstate === "conflict") fs.innerHTML = `${esc(t.fConflict(fname))} <button class="small primary" id="ftheirs">${t.fTheirs}</button> <button class="small" id="fmine">${t.fMine}</button>`;
+  else fs.textContent = fstate === "noapi" ? t.fNoApi : fstate === "err" ? t.fErr : fstate === "bad" ? t.fBad : t.fNone;
+  if ($("regrant")) $("regrant").onclick = fileRegrant;
+  if ($("ftheirs")) { $("ftheirs").onclick = () => connect(fh, "open"); $("fmine").onclick = () => writeFile(true); }
+}
+
+function render() {
+  renderHeader();
+  const t = L(), { year: y, month: m } = ui, grid = ui.view === "plan" || ui.view === "hours", closed = closedNow();
+  const mn = t.months[m - 1].toLowerCase();
+  $("ptitle").textContent = ui.view === "plan" ? t.planTitle(D.org, mn, y) : t.tabelTitle(D.org, mn, y); $("sign").textContent = t.sign;
+  $("notes").innerHTML = (setMsg ? `<div class="card msg">${esc(setMsg)}</div>` : "") + (!D.staff.length && ui.view !== "set" && ui.view !== "help" ? `<div class="card note">${t.emptyNote}</div>` : "") + (closed && grid ? `<div class="card note">${t.closedNote}</div>` : "");
+  const pr = grid && D.staff.length ? problems() : [], box = $("problems");
+  if (grid && !D.cal[y]) pr.unshift({ id: null, ds: null, html: `<b>${t.noCal(y)}</b>` });
+  box.style.display = grid && D.staff.length ? "" : "none"; $("legend").style.display = ui.view === "plan" && D.staff.length ? "" : "none";
+  box.className = "card problems" + (pr.length ? "" : " none");
+  box.innerHTML = pr.length ? `<h2>${t.probs(pr.length)}</h2><ul>${pr.map((p, i) => `<li data-i="${i}" class="${p.ds ? "go" : ""}">${p.html}</li>`).join("")}</ul>` : `<h2>${t.none}</h2>`;
+  box.querySelectorAll("li.go").forEach(li => li.onclick = () => { const p = pr[+li.dataset.i]; cur = { id: p.id, ds: p.ds }; ui.view = "plan"; render(); const el = document.querySelector("td.day.cur"); if (el) el.scrollIntoView({ block: "center", inline: "center" }); });
+  $("legend").innerHTML = `<span><i style="background:var(--bad)"></i>${t.lgBad}</span><span><i style="background:var(--we)"></i>${t.lgWe}</span><span><i style="background:var(--hol)"></i>${t.lgHol}</span><span><i style="background:var(--abs)"></i>${t.lgAbs}</span><span><i style="background:var(--accent);border-radius:50%;width:8px;height:8px"></i>${t.lgFact}</span><span><i style="background:repeating-linear-gradient(45deg,#f3f3f3,#f3f3f3 3px,#d9d9d9 3px,#d9d9d9 6px)"></i>${t.lgOut}</span>`;
+  $("hint").textContent = !D.staff.length ? "" : ui.view === "plan" ? t.hint : ui.view === "pay" ? t.payNote : "";
+  const body = $("body");
+  if (ui.view === "set") { body.innerHTML = settingsHtml(); bindSettings(); return; }
+  if (ui.view === "help") { body.innerHTML = `<div class="card help">${t.help.map(([h, items]) => `<h2>${h}</h2><ol>${items.map(x => `<li>${x}</li>`).join("")}</ol>`).join("")}</div>`; return; }
+  if (!D.staff.length) { body.innerHTML = ""; return; }
+  if (ui.view === "pay") { body.innerHTML = `<div class="wrap"><table class="pay">${payRows().map((r, i) => i ? `<tr><td class="name">${esc(r[0])}<small>${esc(r[1])}</small></td>${r.slice(2).map(x => `<td>${x}</td>`).join("")}</tr>` : `<thead><tr><th class="name">${r[0]}</th>${r.slice(2).map(x => `<th>${x}</th>`).join("")}</tr></thead>`).join("")}</table></div>`; return; }
+  const nd = mdays(y, m), hrs = ui.view === "hours";
+  let h = `<div class="wrap"><table class="${closed ? "closed" : ""}"><thead><tr><th class="name">${t.worker}</th>`;
+  for (let d = 1; d <= nd; d++) h += `<th class="d ${dcls(iso(y, m, d))}">${d}<br>${t.wd[new Date(y, m - 1, d).getDay()]}</th>`;
+  h += (hrs ? [t.daysW, t.hours, t.night, t.holH, t.norm] : [t.hours, t.norm, t.rest]).map(x => `<th class="sum">${x}</th>`).join("") + "</tr></thead><tbody>";
+  for (const g of byOutlet()) {
+    const team = g.team.filter(visible); if (!team.length) continue;
+    h += `<tr class="group"><td class="name">${esc(g.name)}</td>`;
+    for (let d = 1; d <= nd; d++) { const n = team.filter(w => workOf(D, w.id, iso(y, m, d))).length; h += `<td class="${g.min > 0 && n < g.min ? "low" : ""}">${n || (g.min > 0 ? 0 : "")}</td>`; }
+    h += `<td colspan="${hrs ? 5 : 3}" style="text-align:left;padding-left:8px">${t.people}</td></tr>`;
+    for (const w of team) {
+      h += `<tr><td class="name">${esc(w.name)}<small>${esc(w.pos)}</small></td>`;
+      for (let d = 1; d <= nd; d++) {
+        const ds = iso(y, m, d), c = cellOf(D, w.id, ds), wk = work(c);
+        let cls = "day " + dcls(ds), txt = "";
+        if (!inStaff(w, ds)) cls = "day out";
+        else if (c && c.a) { cls += " abs"; txt = t.abs[c.a]; }
+        else if (wk) { txt = hrs ? num(wk.hours) : esc(c.c); if (hrs) cls += " hrs"; if (violations(D, w, ds).length) cls += " bad"; if (c.s || c.e) cls += " fact"; }
+        if (cur && cur.id === w.id && cur.ds === ds) cls += " cur";
+        h += `<td class="${cls}" data-id="${w.id}" data-ds="${ds}">${txt}</td>`;
+      }
+      const s = monthStat(D, w, y, m), p = periodStat(D, w, y, m);
+      h += hrs ? [s.days, num(s.hours), num(s.night), num(s.hol), num(s.norm)].map(x => `<td class="sum">${x}</td>`).join("")
+               : `<td class="sum">${num(s.hours)}</td><td class="sum">${num(s.norm)}</td><td class="sum${p.rest < 0 ? " bad" : ""}">${num(p.rest)}</td>`;
+      h += "</tr>";
+    }
+  }
+  body.innerHTML = h + "</tbody></table></div>";
+  if (!closed) body.querySelectorAll("td.day:not(.out)").forEach(td => td.onclick = ev => { cur = { id: +td.dataset.id, ds: td.dataset.ds }; render(); openPop(); ev.stopPropagation(); });
+}
+
+function payRows() {
+  const t = L(), { year: y, month: m } = ui, rows = [[t.worker, "", ...t.pay]];
+  for (const g of byOutlet()) for (const w of g.team.filter(visible)) {
+    const s = monthStat(D, w, y, m), p = periodStat(D, w, y, m), over = Math.min(s.hol, Math.max(0, s.hours - s.norm)), ot = overtime(D, w, y, m);
+    rows.push([w.name, g.name, num(s.norm), num(s.hours), (s.hours - s.norm > 0 ? "+" : "") + num(s.hours - s.norm), num(s.night), num(s.hol), num(s.hol - over), num(over), num(p.norm), num(p.hours), ot ? num(ot.over) : "", ot ? num(ot.pay) : ""]);
+  }
+  return rows;
+}
+function tabelRows() {
+  const t = L(), { year: y, month: m } = ui, nd = mdays(y, m), rows = [[t.worker, t.sOutlet, ...Array.from({ length: nd }, (_, i) => i + 1), t.daysW, t.hours, t.night, t.holH, t.norm]];
+  for (const g of byOutlet()) for (const w of g.team.filter(visible)) {
+    const s = monthStat(D, w, y, m);
+    rows.push([w.name, g.name, ...Array.from({ length: nd }, (_, i) => { const c = cellOf(D, w.id, iso(y, m, i + 1)), wk = work(c); return c && c.a ? t.abs[c.a] : wk ? num(wk.hours) : ""; }), s.days, num(s.hours), num(s.night), num(s.hol), num(s.norm)]);
+  }
+  return rows;
+}
+
+// ---------- окно выбора смены ----------
+function setCell(id, ds, cell) {         // единственное место, где меняется ячейка: закрытый месяц и дни вне штата не трогаем
+  const [y, m] = ds.split("-").map(Number), w = D.staff.find(x => x.id === id);
+  if (!w || isClosed(D, y, m) || !inStaff(w, ds)) return false;
+  mutate(() => { const k = id + "|" + ds; if (cell === null) delete D.cells[k]; else D.cells[k] = cell; });
+  return true;
+}
+function openPop() {
+  const t = L(), pop = $("pop"), td = document.querySelector("td.day.cur"); if (!td || !cur || closedNow()) return closePop();
+  const w = D.staff.find(x => x.id === cur.id), c = cellOf(D, cur.id, cur.ds) || {}, wk = work(c);
+  const same = sh => c.c === String(sh.code) && c.ps === sh.start && c.pe === sh.end && (c.b || 0) === (Number(sh.brk) || 0);
+  let h = `<h3>${esc(w.name)} — ${dlabel(cur.ds)}</h3>`;
+  if (wk && !D.shifts.some(same)) h += `<div class="cur">${t.now} <b>${esc(c.c)}</b> · ${c.ps}–${c.pe}</div>`;
+  h += `<div class="opts">`;
+  for (const sh of D.shifts) {
+    if (!isTime(sh.start) || !isTime(sh.end) || !sh.code) continue;
+    const trial = work(makeCell(sh)), before = restBefore(D, cur.id, cur.ds, trial), nxt = workOf(D, cur.id, addDays(cur.ds, 1)), after = nxt ? r2(nxt.start + 24 - trial.end) : null, bad = x => x !== null && x < D.minRest;
+    const why = [bad(before) ? t.restBefore(num(before)) : "", bad(after) ? t.restAfter(num(after)) : "", w.minor && nightOf(trial) > 0 ? t.minorNo : ""].filter(Boolean).join("<br>");
+    h += `<button data-c="${esc(sh.code)}" class="${same(sh) ? "sel " : ""}${why ? "warn" : ""}"><span><b>${esc(sh.code)}</b> · ${sh.start}–${sh.end}</span>${why ? `<em>${why}</em>` : ""}</button>`;
+  }
+  h += `</div><div class="row"><button data-a="" class="${c.c || c.a ? "" : "sel"}">${t.off}</button><button data-a="M" class="${c.a === "M" ? "sel" : ""}">${t.vac}</button><button data-a="X" class="${c.a === "X" ? "sel" : ""}">${t.sick}</button><button data-a="O" class="${c.a === "O" ? "sel" : ""}">${t.unpaid}</button></div>`;
+  if (wk) h += `<div class="fact">${t.fact}<br><input type="time" id="fs" value="${c.s || c.ps}"> – <input type="time" id="fe" value="${c.e || c.pe}"> ${c.s || c.e ? `<button id="fr" class="small" style="margin-top:6px">${t.reset}</button>` : ""}</div>`;
+  pop.innerHTML = h;
+  pop.querySelectorAll("button[data-c]").forEach(b => b.onclick = () => { setCell(cur.id, cur.ds, makeCell(D.shifts.find(x => String(x.code) === b.dataset.c))); openPop(); });
+  pop.querySelectorAll("button[data-a]").forEach(b => b.onclick = () => { setCell(cur.id, cur.ds, b.dataset.a ? { a: b.dataset.a } : null); openPop(); });
+  const plan = () => ({ c: c.c, ps: c.ps, pe: c.pe, b: c.b || 0 });
+  const upd = () => { const s = $("fs").value, e = $("fe").value, n = plan(); if (isTime(s) && s !== c.ps) n.s = s; if (isTime(e) && e !== c.pe) n.e = e; setCell(cur.id, cur.ds, n); openPop(); };
+  if ($("fs")) { $("fs").onchange = upd; $("fe").onchange = upd; }
+  if ($("fr")) $("fr").onclick = () => { setCell(cur.id, cur.ds, plan()); openPop(); };
+  const r = td.getBoundingClientRect();
+  pop.style.display = "block";
+  pop.style.left = (window.scrollX + Math.max(8, Math.min(r.left, document.documentElement.clientWidth - 406))) + "px";
+  const ph = pop.offsetHeight, below = r.bottom + 6, above = r.top - ph - 6;
+  pop.style.top = (window.scrollY + (below + ph + 8 <= window.innerHeight ? below : above >= 8 ? above : Math.max(8, window.innerHeight - ph - 8))) + "px";
+}
+function closePop() { $("pop").style.display = "none"; }
+
+// ---------- настройки ----------
+const dm = a => (a || []).map(x => `${+x.slice(3)}.${x.slice(0, 2)}`).join(", ");
+function settingsHtml() {
+  const t = L(), inp = (k, v, w, type) => `<input data-k="${k}" type="${type || "text"}" value="${esc(v)}" style="width:${w}px">`;
+  const del = key => `<button class="small" data-del="${key}">${t.sDel}</button>`;
+  let h = `<div class="card set"><h2>${t.sGeneral}</h2><table><tr><td>${t.sOrg}</td><td>${inp("g.org", D.org, 220)}</td></tr>
+    <tr><td>${t.sPeriod}</td><td><select data-k="g.period">${PERIODS.map(v => `<option value="${v}"${+D.period === v ? " selected" : ""}>${t["sP" + v]}</option>`).join("")}</select></td></tr>
+    <tr><td>${t.sMinRest}</td><td>${inp("g.minRest", D.minRest, 70, "number")}</td></tr><tr><td>${t.sMaxDay}</td><td>${inp("g.maxDay", D.maxDay, 70, "number")}</td></tr></table></div>`;
+  h += `<div class="card set"><h2>${t.sShifts}</h2><p>${t.sShiftsP}</p><table><tr><th>${t.sCode}</th><th>${t.sStart}</th><th>${t.sEnd}</th><th>${t.sBrk}</th><th>${t.sHours}</th><th>${t.sNext}</th><th></th></tr>`;
+  D.shifts.forEach((s, i) => { const wk = isTime(s.start) && isTime(s.end) ? work(makeCell(s)) : null, nx = wk ? wk.end + D.minRest - 24 : null;
+    h += `<tr><td>${inp(`h.${i}.code`, s.code, 54)}</td><td>${inp(`h.${i}.start`, s.start, 100, "time")}</td><td>${inp(`h.${i}.end`, s.end, 100, "time")}</td><td>${inp(`h.${i}.brk`, s.brk, 70, "number")}</td><td>${wk ? num(wk.hours) : ""}</td><td>${nx === null ? "" : nx <= 0 ? t.sAny : fmtT(nx)}</td><td>${del("h." + i)}</td></tr>`; });
+  h += `</table><button data-add="h">${t.sAdd}</button></div>`;
+  h += `<div class="card set"><h2>${t.sOutlets}</h2><table><tr><th>${t.sOName}</th><th>${t.sOMin}</th><th></th></tr>`;
+  D.outlets.forEach((o, i) => { h += `<tr><td>${inp(`o.${i}.name`, o.name, 220)}</td><td>${inp(`o.${i}.min`, o.min || 0, 70, "number")}</td><td>${del("o." + i)}</td></tr>`; });
+  h += `</table><button data-add="o">${t.sAdd}</button></div>`;
+  h += `<div class="card set"><h2>${t.sStaff}</h2><p>${t.sStaffP}</p><div style="overflow:auto"><table><tr><th>№</th><th>${t.sName}</th><th>${t.sPos}</th><th>${t.sOutlet}</th><th>${t.sHire}</th><th>${t.sLeave}</th><th>${t.sRate}</th><th>${t.sWeek}</th><th>${t.sMinor}</th><th></th></tr>`;
+  D.staff.forEach((w, i) => { h += `<tr><td>${i + 1}</td><td>${inp(`w.${i}.name`, w.name, 250)}</td><td>${inp(`w.${i}.pos`, w.pos, 150)}</td>
+    <td><select data-k="w.${i}.outlet">${D.outlets.map(o => `<option${o.name === w.outlet ? " selected" : ""}>${esc(o.name)}</option>`).join("")}</select></td>
+    <td>${inp(`w.${i}.hire`, w.hire || "", 130, "date")}</td><td>${inp(`w.${i}.leave`, w.leave || "", 130, "date")}</td><td>${inp(`w.${i}.rate`, w.rate || 1, 60, "number")}</td>
+    <td><select data-k="w.${i}.week"><option${+w.week === 36 ? "" : " selected"}>40</option><option${+w.week === 36 ? " selected" : ""}>36</option></select></td>
+    <td><input type="checkbox" data-k="w.${i}.minor"${w.minor ? " checked" : ""}></td><td>${del("w." + i)}</td></tr>`; });
+  h += `</table></div><button data-add="w"${D.outlets.length ? "" : " disabled"}>${t.sAdd}</button></div>`;
+  h += `<div class="card set"><h2>${t.sCal}</h2><p>${t.sCalP}</p>`;
+  const years = Object.keys(D.cal).sort();
+  for (const y of years) { const n = yearNorm(D, +y), sum = n.reduce((a, b) => a + b, 0), chk = CALENDARS[y] && CALENDARS[y].check, bad = chk && chk !== sum;
+    h += `<table><tr><td><b>${y}</b></td><td></td></tr><tr><td>${t.sHol}</td><td>${inp(`c.${y}.hol`, dm(D.cal[y].hol), 620)}</td></tr><tr><td>${t.sMourn}</td><td>${inp(`c.${y}.mourn`, dm(D.cal[y].mourn), 620)}</td></tr><tr><td>${t.sOff}</td><td>${inp(`c.${y}.off`, dm(D.cal[y].off), 620)}</td></tr></table><p class="norms${bad ? " bad" : ""}">${t.sYearNorm(y, num(sum), n.join(" · "))}${bad ? t.sCheckBad(chk) : ""}</p>`; }
+  const ny = years.length ? +years[years.length - 1] + 1 : ui.year;
+  h += `<button data-add="c.${ny}">${t.sAddYear(ny)}</button></div>`;
+  h += `<div class="card set"><h2>${t.sSnap}</h2><p>${t.sSnapP}</p>${snaps.length ? `<table>${snaps.map(k => `<tr><td>${k.slice(5).split("-").reverse().join(".")}</td><td><button class="small" data-snap="${k}">${t.sRestore}</button></td></tr>`).join("")}</table>` : `<p>${t.sNoSnap}</p>`}<p>${t.sBuild}: ${BUILD}</p></div>`;
+  return h;
+}
+function bindSettings() {
+  const body = $("body"), t = L(), fail = code => { setMsg = typeof code === "string" && t.e[code] ? t.e[code] : code; render(); window.scrollTo(0, 0); };
+  body.querySelectorAll("[data-k]").forEach(el => el.onchange = () => {
+    const [kind, i, f] = el.dataset.k.split("."), raw = el.value.trim(), v = el.type === "checkbox" ? el.checked : el.type === "number" ? (raw === "" ? "" : Number(raw)) : raw;
+    let err = null, cal = null;
+    if (kind === "g") err = checkGeneral(i, v);
+    else if (kind === "h") err = checkShift(D, +i, f, v);
+    else if (kind === "o") err = checkOutlet(D, +i, f, v);
+    else if (kind === "w" && f !== "pos" && f !== "minor") err = checkWorker(D, +i, f, f === "rate" || f === "week" ? Number(v) : v);
+    else if (kind === "c") { cal = parseDm(el.value, i); if (cal.bad.length) err = t.e.calDate(cal.bad[0]); }
+    if (err) return fail(err);
+    mutate(() => {
+      if (kind === "g") D[i] = i === "org" ? v : Number(v);
+      else if (kind === "h") D.shifts[+i][f] = f === "brk" ? Number(v) : v;
+      else if (kind === "o") { const o = D.outlets[+i], old = o.name; if (f === "min") o.min = Number(v); else { o.name = v; D.staff.forEach(w => { if (w.outlet === old) w.outlet = v; }); } }
+      else if (kind === "w") D.staff[+i][f] = f === "rate" || f === "week" ? Number(v) : f === "name" ? v.replace(/\s+/g, " ") : v;
+      else if (kind === "c") D.cal[i][f] = cal.list;
+    });
+  });
+  const uniq = (base, taken) => { let n = 1; while (taken.includes(normName(`${base} ${n}`))) n++; return `${base} ${n}`; };
+  body.querySelectorAll("[data-add]").forEach(b => b.onclick = () => mutate(() => {
+    const k = b.dataset.add;
+    if (k === "h") { let n = 1; while (D.shifts.some(s => String(s.code) === String(n))) n++; D.shifts.push({ code: String(n), start: "09:00", end: "18:00", brk: 60 }); }
+    else if (k === "o") D.outlets.push({ name: uniq(t.sOutlet, D.outlets.map(o => normName(o.name))), min: 0 });
+    else if (k === "w") D.staff.push({ id: Math.max(0, ...D.staff.map(w => w.id)) + 1, name: uniq(t.worker, D.staff.map(w => normName(w.name))), pos: "", outlet: D.outlets[0].name, hire: "", leave: "", rate: 1, week: 40, minor: false });
+    else D.cal[k.slice(2)] = { hol: [], mourn: [], off: [] };
+  }));
+  body.querySelectorAll("[data-del]").forEach(b => b.onclick = () => {
+    const [kind, i] = b.dataset.del.split("."), list = kind === "h" ? D.shifts : kind === "o" ? D.outlets : D.staff, item = list[+i];
+    if (kind === "w" && workerHasData(D, item.id)) return fail("hasData");
+    if (kind === "o" && D.staff.some(w => w.outlet === item.name)) return fail("outletUsed");
+    ask(t.sDelQ(kind === "h" ? `${item.code} · ${item.start}–${item.end}` : item.name), () => mutate(() => { list.splice(+i, 1); }));
+  });
+  body.querySelectorAll("[data-snap]").forEach(b => b.onclick = () => ask(t.sRestoreQ(b.dataset.snap.slice(5).split("-").reverse().join(".")), async () => { const txt = await idb("readonly", s => s.get(b.dataset.snap)); const d = txt && migrate(JSON.parse(txt)); if (d && !validate(d).length) mutate(() => { D = d; }); }));
+}
+
+// ---------- события ----------
+document.addEventListener("click", e => { if (!$("pop").contains(e.target)) closePop(); });
+document.addEventListener("keydown", e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && e.target.tagName !== "INPUT") { undo(); e.preventDefault(); return; }
+  if (!cur || ui.view !== "plan" || ["INPUT", "SELECT"].includes(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
+  const order = byOutlet().flatMap(g => g.team.filter(visible)).map(w => w.id), nd = mdays(ui.year, ui.month);
+  const move = (dr, dc) => { const i = Math.max(0, Math.min(order.length - 1, order.indexOf(cur.id) + dr)), d = Math.max(1, Math.min(nd, +cur.ds.slice(8) + dc)); cur = { id: order[i], ds: iso(ui.year, ui.month, d) }; closePop(); render(); const el = document.querySelector("td.day.cur"); if (el) el.scrollIntoView({ block: "nearest", inline: "nearest" }); };
+  const step = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] }[e.key];
+  if (step) { move(...step); e.preventDefault(); return; }
+  if (e.key === "Escape") { closePop(); return; }
+  if (e.key === "Enter") { openPop(); e.preventDefault(); return; }
+  if (e.key === "Delete" || e.key === "Backspace") { setCell(cur.id, cur.ds, null); closePop(); e.preventDefault(); return; }
+  const sh = e.key.length === 1 && D.shifts.find(x => String(x.code).toLowerCase() === e.key.toLowerCase() && isTime(x.start) && isTime(x.end));
+  if (sh && setCell(cur.id, cur.ds, makeCell(sh))) move(0, 1);
+});
+const go = by => { let m = ui.month + by, y = ui.year; if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; } ui.month = m; ui.year = y; cur = null; closePop(); $("ask").style.display = "none"; render(); };
+$("prev").onclick = () => go(-1); $("next").onclick = () => go(1);
+for (const v of ["plan", "hours", "pay", "set", "help"]) $("v" + v).onclick = () => { ui.view = v; setMsg = ""; closePop(); $("ask").style.display = "none"; render(); };
+$("lang").onclick = () => { ui.lang = ui.lang === "az" ? "ru" : "az"; try { localStorage.setItem(LKEY, ui.lang); } catch (e) {} closePop(); $("ask").style.display = "none"; render(); };
+$("lock").onclick = () => {
+  const t = L(), { year: y, month: m } = ui, mn = `${t.months[m - 1].toLowerCase()} ${y}`; closePop();
+  if (closedNow()) return ask(t.unlockQ(mn), () => mutate(() => openMonth(D, y, m)));
+  const n = problems().filter(p => p.ds).length;
+  ask(n ? t.lockQV(mn, n) : t.lockQ(mn), () => { cur = null; mutate(() => closeMonth(D, y, m)); });
+};
+$("undo").onclick = undo; $("fopen").onclick = fileOpen; $("fnew").onclick = fileNew; $("copy").onclick = backup; $("print").onclick = () => window.print();
+$("csv").onclick = () => { const rows = ui.view === "pay" ? payRows() : tabelRows(); download(`${ui.view === "pay" ? "emekhaqqi" : "tabel"}-${ui.year}-${pad(ui.month)}.csv`, "\ufeff" + rows.map(r => r.map(x => `"${String(x).replace(/"/g, '""')}"`).join(";")).join("\r\n"), "text/csv"); };
+window.addEventListener("beforeunload", () => { if (saveTimer) writeFile(); });
+render();
+</script>
+</body>
+</html>
