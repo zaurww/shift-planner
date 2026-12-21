@@ -47,7 +47,8 @@ const inStaff = (w, ds) => (!w.hire || ds >= w.hire) && (!w.leave || ds <= w.lea
 const nightOf = wk => Math.max(0, Math.min(wk.end, 30) - Math.max(wk.start, 22)) + Math.max(0, Math.min(wk.end, 6) - wk.start);
 function restBefore(D, id, ds, wk) { const p = workOf(D, id, addDays(ds, -1)); return p ? r2(wk.start + 24 - p.end) : null; }
 const ABS_KEYS = { m: "M", x: "X", "ö": "O", o: "O", i: "N", "ı": "N", g: "N", d: "D", "д": "D", "о": "M", "м": "M", "б": "X", "х": "X", "а": "O", "н": "N" };
-const absKey = key => ABS_KEYS[String(key).toLocaleLowerCase("az")] || null;   // клавиша отсутствия в графике: M, X, Ö, İ (или О, Б, А, Н в русской раскладке) → код отсутствия
+const physKey = code => /^Key[A-Z]$/.test(String(code)) ? String(code).slice(3).toLowerCase() : "";   // латинская буква, нарисованная на клавише: нужна, когда включена другая раскладка и клавиша M даёт «ь»
+const absKey = (key, code) => ABS_KEYS[String(key).toLocaleLowerCase("az")] || ABS_KEYS[physKey(code)] || null;   // клавиша отсутствия в графике: M, X, Ö, İ (или О, Б, А, Н в русской раскладке) → код отсутствия
 function earliestStart(D, id, ds) {      // с какого часа сегодня можно начинать после вчерашней смены (по её фактическому концу); null — когда угодно; 24 и больше — сегодня нельзя
   const p = workOf(D, id, addDays(ds, -1)); if (!p) return null;
   const h = r2(p.end + D.minRest - 24); return h > 0 ? h : null;
@@ -349,4 +350,4 @@ function validate(D) {                   // список нарушений це
   return e;
 }
 
-if (typeof module !== "undefined") module.exports = { deducted, absKey, earliestStart, newerVersion, hasData, fromNewer, yearBalance, ABS_NORM, parseTime, parseDate, pasteStaff, STAFF_COLS, planOf, repeatDays, copyMonth, sha256, hmac, checkCode, lockKey, codeKey, monthSig, verifyLock, setLock, keepLocked, VERSION, ABS, PERIODS, pad, iso, mdays, r2, hm, fmtT, isTime, isDate, addDays, dayType, isHoliday, calNorm, yearNorm, makeCell, work, cellOf, workOf, inStaff, nightOf, restBefore, violations, mkey, isClosed, monthStatLive, monthStat, closeMonth, openMonth, periodMonths, periodStat, overtime, normName, checkGeneral, checkShift, checkOutlet, checkWorker, parseDm, workerHasData, emptyData, migrate, validate };
+if (typeof module !== "undefined") module.exports = { physKey, deducted, absKey, earliestStart, newerVersion, hasData, fromNewer, yearBalance, ABS_NORM, parseTime, parseDate, pasteStaff, STAFF_COLS, planOf, repeatDays, copyMonth, sha256, hmac, checkCode, lockKey, codeKey, monthSig, verifyLock, setLock, keepLocked, VERSION, ABS, PERIODS, pad, iso, mdays, r2, hm, fmtT, isTime, isDate, addDays, dayType, isHoliday, calNorm, yearNorm, makeCell, work, cellOf, workOf, inStaff, nightOf, restBefore, violations, mkey, isClosed, monthStatLive, monthStat, closeMonth, openMonth, periodMonths, periodStat, overtime, normName, checkGeneral, checkShift, checkOutlet, checkWorker, parseDm, workerHasData, emptyData, migrate, validate };

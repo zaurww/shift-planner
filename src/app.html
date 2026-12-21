@@ -677,8 +677,9 @@ document.addEventListener("keydown", e => {
   if (e.key === "Escape") { closePop(); if (sel) { sel = null; render(); } return; }
   if (e.key === "Enter") { openPop(); e.preventDefault(); return; }
   if (e.key === "Delete" || e.key === "Backspace") { if (many) setCells(rangeCells(box, null)); else setCell(cur.id, cur.ds, null); closePop(); e.preventDefault(); return; }
-  const sh = e.key.length === 1 && D.shifts.find(x => String(x.code).toLowerCase() === e.key.toLowerCase() && isTime(x.start) && isTime(x.end));
-  const ak = !sh && e.key.length === 1 ? absKey(e.key) : null, cell = sh ? makeCell(sh) : ak ? { a: ak } : null;   // код смены важнее буквы отсутствия
+  const byCode = k => k && D.shifts.find(x => String(x.code).toLowerCase() === k.toLowerCase() && isTime(x.start) && isTime(x.end));
+  const one = e.key.length === 1, ph = one && !absKey(e.key) ? physKey(e.code) : "", sh = one && (byCode(e.key) || byCode(ph));   // в другой раскладке клавиша M даёт «ь» — тогда берётся буква, нарисованная на клавише
+  const ak = !sh && one ? absKey(e.key, e.code) : null, cell = sh ? makeCell(sh) : ak ? { a: ak } : null;   // код смены важнее буквы отсутствия
   if (!cell) return;
   if (many) { closePop(); setCells(rangeCells(box, cell)); }
   else if (setCell(cur.id, cur.ds, cell)) move(0, 1);

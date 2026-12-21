@@ -124,6 +124,8 @@
       $("undo").click(); $("undo").click(); ui.view = "plan"; render();
       const c0 = cur, s0 = sel, kd = k => document.dispatchEvent(new KeyboardEvent("keydown", { key: k })), mk = `${ui.year}-${String(ui.month).padStart(2, "0")}`; cur = null; sel = null; render(); kd("m");
       const none = cur === null; kd("ArrowDown"); const first = cur && cur.id === rowOrder()[0] && cur.ds.slice(0, 7) === mk && !!document.querySelector("td.day.cur"), d1 = cur && cur.ds; kd("ArrowLeft"); kd("ArrowRight");
+      { const id = cur.id, back = cur.ds, ds = mk + "-02", k = id + "|" + ds, was = D.cells[k], n = undoStack.length; cur = { id, ds }; render(); document.dispatchEvent(new KeyboardEvent("keydown", { key: "ь", code: "KeyM" })); const got = D.cells[k] && D.cells[k].a === "M"; while (undoStack.length > n) $("undo").click(); cur = { id, ds: back }; render();
+        ok("клавиша M ставит отпуск и в русской раскладке, где она даёт «ь»", got && JSON.stringify(D.cells[k]) === JSON.stringify(was)); }
       ok("курсор ставится стрелкой без мыши; буква без курсора ничего не ставит", none && first && cur.ds === d1);
       const m0 = ui.month, id0 = cur.id; $("next").click(); const kept = cur && cur.id === id0 && ui.month !== m0; $("prev").click(); ok("при смене месяца курсор остаётся на том же работнике", kept && cur.id === id0 && ui.month === m0);
       cur = c0; sel = s0; render(); }

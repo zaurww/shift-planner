@@ -257,6 +257,8 @@ test("с какого часа можно начинать после вчера
 test("клавиши отсутствий в графике", () => {
   for (const [k, a] of [["m", "M"], ["M", "M"], ["x", "X"], ["ö", "O"], ["Ö", "O"], ["o", "O"], ["i", "N"], ["İ", "N"], ["I", "N"], ["ı", "N"], ["g", "N"], ["о", "M"], ["О", "M"], ["б", "X"], ["а", "O"], ["Н", "N"]]) assert.strictEqual(c.absKey(k), a, k);
   for (const k of ["1", "z", " ", "", "Enter", "я"]) assert.strictEqual(c.absKey(k), null, k);
+  assert.strictEqual(c.absKey("ь", "KeyM"), "M"); assert.strictEqual(c.absKey("ч", "KeyX"), "X"); assert.strictEqual(c.absKey("в", "KeyD"), "D"); assert.strictEqual(c.absKey("ш", "KeyI"), "N");   // русская раскладка: берётся буква на клавише
+  assert.strictEqual(c.absKey("о", "KeyJ"), "M"); assert.strictEqual(c.absKey("я", "KeyZ"), null); assert.strictEqual(c.absKey("1", "Digit1"), null); assert.strictEqual(c.physKey("KeyM"), "m"); assert.strictEqual(c.physKey("Enter"), "");
   for (const a of Object.values({ a: c.absKey("m"), b: c.absKey("x"), c: c.absKey("o"), d: c.absKey("i") })) assert.ok(c.ABS.includes(a));
 });
 test("вычеты из нормы: отпуск и другое освобождение уменьшают по календарю, неявка — нет", () => {
