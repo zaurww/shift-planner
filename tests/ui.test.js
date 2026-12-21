@@ -31,6 +31,11 @@
     ok("в окне написано, с какого времени сегодня можно начинать", /Сегодня не раньше 11:30/.test($("pop").textContent));
     b1.click(); ok("красная ячейка и причина в списке", cell(2).classList.contains("bad") && /7,5/.test($("problems").textContent));
     $("undo").click(); ok("отмена", cell(2).textContent === "" && !/7,5/.test($("problems").textContent));
+    ok("пустая ячейка в заполненной строке — прочерк (выходной), незаполненная строка пуста, в легенде есть пояснение", cell(2).classList.contains("off") && /–/.test(getComputedStyle(cell(2), "::after").content) && !cell(1).classList.contains("off") && !cell(2, D.staff[1].id).classList.contains("off") && /выходной по графику/.test($("legend").textContent));
+    { D.staff[0].minor = true; render(); const p1 = /нет 18 лет.*с 20:00 до 07:00/.test($("problems").textContent) && cell(1).classList.contains("bad");
+      cell(31).click(); const b = $("pop").querySelector('button[data-c="1"]'), p2 = b.classList.contains("warn") && /в праздник работать нельзя/.test(b.textContent); b.click();
+      const p3 = cell(31).classList.contains("bad") && /смена попадает на праздничный день/.test($("problems").textContent); $("undo").click(); closePop(); D.staff[0].minor = false; render();
+      ok("до 18 лет: вечерняя смена и смена в праздник — предупреждение в окне выбора, красная ячейка и строка в списке; поставить можно", p1 && p2 && p3 && !D.cells["1|2026-12-31"] && !/нет 18 лет/.test($("problems").textContent)); }
     cur = { id: w.id, ds: "2026-12-03" }; render(); document.dispatchEvent(new KeyboardEvent("keydown", { key: "2" })); ok("ввод с клавиатуры и переход вправо", cell(3).textContent === "2" && cur.ds === "2026-12-04");
     { const kd = k => document.dispatchEvent(new KeyboardEvent("keydown", { key: k })); cur = { id: w.id, ds: "2026-12-05" }; render(); kd("m"); kd("İ"); kd("б");
       ok("отсутствия с клавиатуры: M, İ и русская Б ставятся и курсор идёт вправо", D.cells["1|2026-12-05"].a === "M" && D.cells["1|2026-12-06"].a === "N" && D.cells["1|2026-12-07"].a === "X" && cur.ds === "2026-12-08" && cell(6).textContent === "НН");

@@ -61,6 +61,7 @@
   td.day.fact::after { content:""; position:absolute; right:3px; top:3px; width:6px; height:6px; border-radius:50%; background:var(--accent); }
   td.day.old::before { content:""; position:absolute; left:3px; top:3px; width:6px; height:6px; border-radius:50%; background:#c77700; }
   td.day.hrs { font-weight:400; font-size:12px; }
+  td.day.off::after { content:"–"; color:#9aa3b0; font-weight:400; }   /* пустая ячейка в заполненной строке — выходной по графику; прочерк только рисуется, в данные и в выгрузку не попадает */
   table.closed td.day { cursor:default; }
   td.sum, th.sum { padding:4px 8px; min-width:64px; font-variant-numeric:tabular-nums; }
   td.sum.bad { background:var(--bad); color:var(--badink); font-weight:700; }
@@ -145,14 +146,15 @@ const T = {
     worker: "İşçi", hours: "Ay üzrə saat", norm: "Ayın norması", rest: "Dövrün qalığı", people: "nəfər", daysW: "Gün", night: "Gecə saatları", holH: "Bayram saatları",
     none: "✓ Pozuntu yoxdur", probs: n => `Düzəldilməli: ${n}`,
     off: "İstirahət günü", vac: "Məzuniyyət", sick: "Xəstəlik", unpaid: "Ödənişsiz", noshow: "İşə gəlməmə", other: "Digər (orta əməkhaqqı ilə)", lgNo: "üzrsüz işə gəlməmə", fact: "Faktiki vaxt (plandan fərqlidirsə):", reset: "Plan vaxtına qaytar", now: "İndi:",
-    restBefore: r => `əvvəlki növbədən sonra istirahət ${r} saat`, restAfter: r => `sabahkı növbəyədək istirahət ${r} saat`, minorNo: "18 yaşadək — gecə saatları olmaz", earliest: (v, mr) => `Bu gün ən tez ${v} (dünənki növbədən sonra ${mr} saat istirahət).`, earliestNo: "Bu gün növbə qoymaq olmaz: dünənki növbədən sonra istirahət müddəti çatmır.", abs: { M: "M", X: "X", O: "Ö", D: "D", N: "İG" },
+    restBefore: r => `əvvəlki növbədən sonra istirahət ${r} saat`, restAfter: r => `sabahkı növbəyədək istirahət ${r} saat`, minorNo: "18 yaşadək — 20:00–07:00 işləmək olmaz", minorHol: "18 yaşadək — bayram günü işləmək olmaz", earliest: (v, mr) => `Bu gün ən tez ${v} (dünənki növbədən sonra ${mr} saat istirahət).`, earliestNo: "Bu gün növbə qoymaq olmaz: dünənki növbədən sonra istirahət müddəti çatmır.", abs: { M: "M", X: "X", O: "Ö", D: "D", N: "İG" },
     pRest: (n, d, r, a, b, mr) => `<b>${n}, ${d}</b>: növbədən əvvəl istirahət ${r} saat — ən azı ${mr} saat olmalıdır. Əvvəlki növbənin sonu ${a}, bu növbənin başlanğıcı ${b}.`,
     pLong: (n, d, h, mx) => `<b>${n}, ${d}</b>: gün ərzində ${h} saat — ${mx} saatdan çox olmaz.`,
-    pMinor: (n, d, h) => `<b>${n}, ${d}</b>: işçinin 18 yaşı tamam olmayıb, növbədə isə ${h} gecə saatı var (22:00–06:00). Gecə işi qadağandır.`,
+    pMinor: (n, d, h) => `<b>${n}, ${d}</b>: işçinin 18 yaşı tamam olmayıb, növbədə isə ${h} gecə saatı var (18 yaşadək işçi üçün gecə — 20:00–07:00). Gecə işi qadağandır.`,
+    pMinorHol: (n, d) => `<b>${n}, ${d}</b>: işçinin 18 yaşı tamam olmayıb, növbə isə bayram gününə düşür. Bayram günü işə cəlb etmək qadağandır.`,
     pOver: (n, h, nr, x) => `<b>${n}</b>: uçot dövrü üzrə ${h} saat, norma ${nr} — ${x} saat artıqdır. Bu dövrdə növbələri azaldın.`,
     pLow: (o, k, mn) => `<b>${o}</b>: ${k} gündə işçi sayı minimumdan (${mn}) azdır — yuxarıdakı qırmızı rəqəmlərə baxın.`,
     noCal: y => `${y}-ci ilin istehsalat təqvimi daxil edilməyib: bayramlar nəzərə alınmır, normalar səhv ola bilər. «Sazlamalar» → «İstehsalat təqvimi».`,
-    lgBad: "pozuntu (səbəbi yuxarıda yazılıb)", lgWe: "istirahət günü", lgHol: "bayram günü", lgAbs: "məzuniyyət / xəstəlik", lgFact: "faktiki vaxt plandan fərqlidir", lgOld: "növbənin vaxtı sonradan «Sazlamalar»da dəyişdirilib", tipFact: v => `faktiki: ${v}`, tipOld: v => `indi «Sazlamalar»da: ${v}`, tipGone: "belə növbə «Sazlamalar»da artıq yoxdur", lgOut: "işçi ştatda deyil",
+    lgOff: "növbə yoxdur — qrafik üzrə istirahət", lgBad: "pozuntu (səbəbi yuxarıda yazılıb)", lgWe: "istirahət günü", lgHol: "bayram günü", lgAbs: "məzuniyyət / xəstəlik", lgFact: "faktiki vaxt plandan fərqlidir", lgOld: "növbənin vaxtı sonradan «Sazlamalar»da dəyişdirilib", tipFact: v => `faktiki: ${v}`, tipOld: v => `indi «Sazlamalar»da: ${v}`, tipGone: "belə növbə «Sazlamalar»da artıq yoxdur", lgOut: "işçi ştatda deyil",
     hint: "Xanaya klikləyin və növbəni seçin. Klaviatura: oxlar xananı seçir (siçansız da), növbənin kodu — növbəni yazır və sağa keçir, M, X, Ö, D, İ — məzuniyyət, xəstəlik, ödənişsiz gün, digər (orta əməkhaqqı ilə), işə gəlməmə, Delete — istirahət günü, oxlar — hərəkət, Enter — seçim pəncərəsi, Ctrl+Z — geri al. Bir neçə xana: siçanın düyməsini basılı saxlayıb çəkin və ya Shift+oxlar — növbə hamısına birdən qoyulur. Siçanı «Dövrün qalığı» rəqəminin üzərinə gətirin — aylar üzrə norma və saatları görəcəksiniz.", restTip: (m, n, h) => `${m}: norma ${n}, saat ${h}`,
     pay: ["Ayın norması", "İşlənib", "Normaya nisbətən", "Gecə saatları", "Bayram saatları", "onlardan norma daxilində", "onlardan normadan artıq", "Dövrün norması", "Dövr üzrə saat", "Dövr normasından artıq", "İş vaxtından artıq iş (ödənilməli)", "İşə gəlməmə günləri"],
     payNote: "Aylıq vəzifə maaşı tam ödənilir. Bayram saatları: aylıq norma daxilində — maaşdan əlavə bir saatlıq maaş, normadan artıq — iki saatlıq maaş (ƏM 164.1). İş vaxtından artıq iş yalnız uçot dövrünün son ayında və ya işdən çıxma ayında hesablanır (ƏM 165.1); artıq ikiqat ödənilmiş bayram saatları ondan çıxılır — bu qayda əmək müqaviləsində yazılmalıdır.",
@@ -191,14 +193,15 @@ const T = {
     worker: "Работник", hours: "Часов за месяц", norm: "Норма месяца", rest: "Остаток периода", people: "чел.", daysW: "Дней", night: "Ночные часы", holH: "Праздничные часы",
     none: "✓ Нарушений нет", probs: n => `Нужно исправить: ${n}`,
     off: "Выходной", vac: "Отпуск", sick: "Больничный", unpaid: "Без оплаты", noshow: "Неявка", other: "Другое (со средним заработком)", lgNo: "неявка без причины", fact: "Фактическое время (если отличалось от плана):", reset: "Вернуть плановое время", now: "Сейчас:",
-    restBefore: r => `после вчерашней смены отдых ${r} ч`, restAfter: r => `до завтрашней смены отдых ${r} ч`, minorNo: "до 18 лет — ночные часы нельзя", earliest: (v, mr) => `Сегодня не раньше ${v} (отдых ${mr} ч после вчерашней смены).`, earliestNo: "Сегодня смену ставить нельзя: после вчерашней смены не набирается отдых.", abs: { M: "ОТ", X: "Б", O: "А", D: "Д", N: "НН" },
+    restBefore: r => `после вчерашней смены отдых ${r} ч`, restAfter: r => `до завтрашней смены отдых ${r} ч`, minorNo: "до 18 лет — с 20:00 до 07:00 работать нельзя", minorHol: "до 18 лет — в праздник работать нельзя", earliest: (v, mr) => `Сегодня не раньше ${v} (отдых ${mr} ч после вчерашней смены).`, earliestNo: "Сегодня смену ставить нельзя: после вчерашней смены не набирается отдых.", abs: { M: "ОТ", X: "Б", O: "А", D: "Д", N: "НН" },
     pRest: (n, d, r, a, b, mr) => `<b>${n}, ${d}</b>: отдых перед сменой ${r} ч — нужно не меньше ${mr}. Предыдущая смена закончилась в ${a}, эта начинается в ${b}.`,
     pLong: (n, d, h, mx) => `<b>${n}, ${d}</b>: за день ${h} ч — больше ${mx} часов нельзя.`,
-    pMinor: (n, d, h) => `<b>${n}, ${d}</b>: работнику нет 18 лет, а в смене ${h} ч ночного времени (22:00–06:00). Ночная работа запрещена.`,
+    pMinor: (n, d, h) => `<b>${n}, ${d}</b>: работнику нет 18 лет, а в смене ${h} ч ночного времени (для работника до 18 лет ночь — с 20:00 до 07:00). Ночная работа запрещена.`,
+    pMinorHol: (n, d) => `<b>${n}, ${d}</b>: работнику нет 18 лет, а смена попадает на праздничный день. Привлекать к работе в праздник запрещено.`,
     pOver: (n, h, nr, x) => `<b>${n}</b>: за учётный период ${h} ч, норма ${nr} — превышение ${x} ч. Снимите смены в этом периоде.`,
     pLow: (o, k, mn) => `<b>${o}</b>: в ${k} дн. людей меньше минимума (${mn}) — см. красные числа в строке точки.`,
     noCal: y => `Производственный календарь ${y} года не внесён: праздники не учитываются, нормы могут быть неверными. «Настройки» → «Производственный календарь».`,
-    lgBad: "нарушение (причина написана вверху)", lgWe: "выходной", lgHol: "праздник", lgAbs: "отпуск / больничный", lgFact: "фактическое время отличается от плана", lgOld: "время смены с тех пор изменено в «Настройках»", tipFact: v => `фактически: ${v}`, tipOld: v => `сейчас в «Настройках»: ${v}`, tipGone: "такой смены в «Настройках» уже нет", lgOut: "работник не в штате",
+    lgOff: "смены нет — выходной по графику", lgBad: "нарушение (причина написана вверху)", lgWe: "выходной", lgHol: "праздник", lgAbs: "отпуск / больничный", lgFact: "фактическое время отличается от плана", lgOld: "время смены с тех пор изменено в «Настройках»", tipFact: v => `фактически: ${v}`, tipOld: v => `сейчас в «Настройках»: ${v}`, tipGone: "такой смены в «Настройках» уже нет", lgOut: "работник не в штате",
     hint: "Щёлкните по ячейке и выберите смену. С клавиатуры: стрелки выбирают ячейку (мышь не нужна), код смены — ставит смену и переходит вправо, О, Б, А, Д, Н (или M, X, Ö, D, İ) — отпуск, больничный, без оплаты, другое со средним заработком, неявка, Delete — выходной, стрелки — переход, Enter — окно выбора, Ctrl+Z — отменить. Несколько ячеек: проведите мышью с нажатой кнопкой или Shift+стрелки — смена ставится во все сразу. Наведите мышь на число «Остаток периода» — увидите норму и часы по месяцам.", restTip: (m, n, h) => `${m}: норма ${n}, часы ${h}`,
     pay: ["Норма месяца", "Отработано", "К норме", "Ночные часы", "Праздничные часы", "из них в пределах нормы", "из них сверх нормы", "Норма периода", "Часов за период", "Превышение нормы периода", "Сверхурочные к оплате", "Дни неявки"],
     payNote: "Оклад за месяц выплачивается полностью. Праздничные часы: в пределах нормы месяца — оклад плюс одна часовая ставка, сверх нормы — плюс две (ст. 164.1 ТК). Сверхурочные считаются только в последнем месяце учётного периода или в месяце увольнения (ст. 165.1); праздничные часы, уже оплаченные вдвойне, из них вычитаются — это правило нужно записать в трудовом договоре.",
@@ -364,7 +367,7 @@ function problems() {
     for (let d = 1; d <= mdays(y, m); d++) {
       const ds = iso(y, m, d);
       for (const v of violations(D, w, ds))
-        out.push({ id: w.id, ds, html: v.kind === "rest" ? t.pRest(esc(w.name), dlabel(ds), num(v.rest), fmtT(v.prevEnd), fmtT(v.start), D.minRest) : v.kind === "long" ? t.pLong(esc(w.name), dlabel(ds), num(v.hours), D.maxDay) : t.pMinor(esc(w.name), dlabel(ds), num(v.night)) });
+        out.push({ id: w.id, ds, html: v.kind === "rest" ? t.pRest(esc(w.name), dlabel(ds), num(v.rest), fmtT(v.prevEnd), fmtT(v.start), D.minRest) : v.kind === "long" ? t.pLong(esc(w.name), dlabel(ds), num(v.hours), D.maxDay) : v.kind === "minorHol" ? t.pMinorHol(esc(w.name), dlabel(ds)) : t.pMinor(esc(w.name), dlabel(ds), num(v.night)) });
     }
     const p = periodStat(D, w, y, m);
     if (p.rest < 0) out.push({ id: w.id, ds: null, html: t.pOver(esc(w.name), num(p.hours), num(p.norm), num(-p.rest)) });
@@ -415,7 +418,7 @@ function render() {
   box.className = "card problems" + (pr.length ? "" : " none");
   box.innerHTML = pr.length ? `<h2>${t.probs(pr.length)}</h2><ul>${pr.map((p, i) => `<li data-i="${i}" class="${p.ds ? "go" : ""}">${p.html}</li>`).join("")}</ul>` : `<h2>${t.none}</h2>`;
   box.querySelectorAll("li.go").forEach(li => li.onclick = () => { const p = pr[+li.dataset.i]; cur = { id: p.id, ds: p.ds }; sel = null; ui.view = "plan"; render(); const el = document.querySelector("td.day.cur"); if (el) el.scrollIntoView({ block: "center", inline: "center" }); });
-  $("legend").innerHTML = `<span><i style="background:var(--bad)"></i>${t.lgBad}</span><span><i style="background:var(--we)"></i>${t.lgWe}</span><span><i style="background:var(--hol)"></i>${t.lgHol}</span><span><i style="background:var(--abs)"></i>${t.lgAbs}</span><span><i style="background:#ffe3bd"></i>${t.lgNo}</span><span><i style="background:var(--accent);border-radius:50%;width:8px;height:8px"></i>${t.lgFact}</span><span><i style="background:#c77700;border-radius:50%;width:8px;height:8px"></i>${t.lgOld}</span><span><i style="background:repeating-linear-gradient(45deg,#f3f3f3,#f3f3f3 3px,#d9d9d9 3px,#d9d9d9 6px)"></i>${t.lgOut}</span>`;
+  $("legend").innerHTML = `<span><b style="color:#9aa3b0;margin-right:6px">–</b>${t.lgOff}</span><span><i style="background:var(--bad)"></i>${t.lgBad}</span><span><i style="background:var(--we)"></i>${t.lgWe}</span><span><i style="background:var(--hol)"></i>${t.lgHol}</span><span><i style="background:var(--abs)"></i>${t.lgAbs}</span><span><i style="background:#ffe3bd"></i>${t.lgNo}</span><span><i style="background:var(--accent);border-radius:50%;width:8px;height:8px"></i>${t.lgFact}</span><span><i style="background:#c77700;border-radius:50%;width:8px;height:8px"></i>${t.lgOld}</span><span><i style="background:repeating-linear-gradient(45deg,#f3f3f3,#f3f3f3 3px,#d9d9d9 3px,#d9d9d9 6px)"></i>${t.lgOut}</span>`;
   $("hint").textContent = !D.staff.length ? "" : ui.view === "plan" ? t.hint : ui.view === "pay" ? t.payNote : ui.view === "bal" ? t.balHint : "";
   const body = $("body");
   if (ui.view === "set") { body.innerHTML = settingsHtml(); bindSettings(); return; }
@@ -434,6 +437,7 @@ function render() {
     h += `<td colspan="${hrs ? 5 : 3}" style="text-align:left;padding-left:8px">${t.people}</td></tr>`;
     for (const w of team) {
       h += `<tr><td class="name">${esc(w.name)}<small>${esc(w.pos)}</small></td>`;
+      let filled = false; for (let d = 1; d <= nd && !filled; d++) filled = !!cellOf(D, w.id, iso(y, m, d));   // строка, в которой ещё ничего не поставлено, остаётся пустой: это не выходные, а незаполненный месяц
       for (let d = 1; d <= nd; d++) {
         const ds = iso(y, m, d), c = cellOf(D, w.id, ds), wk = work(c);
         let cls = "day " + dcls(ds), txt = "", tip = "";
@@ -443,6 +447,7 @@ function render() {
           const sh = dir.get(c.c), old = !sh || sh.start !== c.ps || sh.end !== c.pe || (Number(sh.brk) || 0) !== (c.b || 0);   // время в ячейке — снимок на момент постановки; с тех пор смену в настройках могли изменить
           tip = `${c.c} · ${c.ps}–${c.pe}` + (c.s || c.e ? "\n" + t.tipFact(`${c.s || c.ps}–${c.e || c.pe}`) : "") + (old ? "\n" + (sh ? t.tipOld(`${sh.start}–${sh.end}`) : t.tipGone) : "");
           if (old && !hrs) cls += " old"; }
+        else if (filled) cls += " off";
         if (cur && cur.id === w.id && cur.ds === ds) cls += " cur";
         if (inBox(rb, w.id, ds)) cls += " in";
         h += `<td class="${cls}" data-id="${w.id}" data-ds="${ds}"${tip ? ` title="${esc(tip)}"` : ""}>${txt}</td>`;
@@ -535,7 +540,7 @@ function openPop() {
   for (const sh of D.shifts) {
     if (!isTime(sh.start) || !isTime(sh.end) || !sh.code) continue;
     const trial = work(makeCell(sh)), before = restBefore(D, cur.id, cur.ds, trial), nxt = workOf(D, cur.id, addDays(cur.ds, 1)), after = nxt ? r2(nxt.start + 24 - trial.end) : null, bad = x => x !== null && x < D.minRest;
-    const why = [bad(before) ? t.restBefore(num(before)) : "", bad(after) ? t.restAfter(num(after)) : "", w.minor && nightOf(trial) > 0 ? t.minorNo : ""].filter(Boolean).join("<br>");
+    const why = [bad(before) ? t.restBefore(num(before)) : "", bad(after) ? t.restAfter(num(after)) : "", w.minor && minorNight(trial) > 0 ? t.minorNo : "", w.minor && touchesHoliday(D, cur.ds, trial) ? t.minorHol : ""].filter(Boolean).join("<br>");
     h += `<button data-c="${esc(sh.code)}" class="${same(sh) ? "sel " : ""}${why ? "warn" : ""}"><span><b>${esc(sh.code)}</b> · ${sh.start}–${sh.end}</span>${why ? `<em>${why}</em>` : ""}</button>`;
   }
   h += `</div><div class="row"><button data-a="" class="${c.c || c.a ? "" : "sel"}">${t.off}</button><button data-a="M" class="${c.a === "M" ? "sel" : ""}">${t.vac}</button><button data-a="X" class="${c.a === "X" ? "sel" : ""}">${t.sick}</button><button data-a="O" class="${c.a === "O" ? "sel" : ""}">${t.unpaid}</button><button data-a="D" class="${c.a === "D" ? "sel" : ""}">${t.other}</button><button data-a="N" class="${c.a === "N" ? "sel" : ""}">${t.noshow}</button></div>`;

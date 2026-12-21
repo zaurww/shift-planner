@@ -45,6 +45,8 @@ const cellOf = (D, id, ds) => D.cells[id + "|" + ds];
 const workOf = (D, id, ds) => work(cellOf(D, id, ds));
 const inStaff = (w, ds) => (!w.hire || ds >= w.hire) && (!w.leave || ds <= w.leave);
 const nightOf = wk => Math.max(0, Math.min(wk.end, 30) - Math.max(wk.start, 22)) + Math.max(0, Math.min(wk.end, 6) - wk.start);
+const minorNight = wk => [[-4, 7], [20, 31], [44, 55]].reduce((n, [a, b]) => n + Math.max(0, Math.min(wk.end, b) - Math.max(wk.start, a)), 0);   // ночь для работника до 18 лет — с 20:00 до 07:00 (ст. 254.2); для оплаты ночные часы по-прежнему считает nightOf
+function touchesHoliday(D, ds, wk) { return (wk.end > wk.start && isHoliday(D, ds)) || (wk.end > 24 && isHoliday(D, addDays(ds, 1))); }   // смена хотя бы частью попала на праздник или день скорби
 function restBefore(D, id, ds, wk) { const p = workOf(D, id, addDays(ds, -1)); return p ? r2(wk.start + 24 - p.end) : null; }
 const ABS_KEYS = { m: "M", x: "X", "ö": "O", o: "O", i: "N", "ı": "N", g: "N", d: "D", "д": "D", "о": "M", "м": "M", "б": "X", "х": "X", "а": "O", "н": "N" };
 const physKey = code => /^Key[A-Z]$/.test(String(code)) ? String(code).slice(3).toLowerCase() : "";   // латинская буква, нарисованная на клавише: нужна, когда включена другая раскладка и клавиша M даёт «ь»
@@ -53,12 +55,13 @@ function earliestStart(D, id, ds) {      // с какого часа сегод�
   const p = workOf(D, id, addDays(ds, -1)); if (!p) return null;
   const h = r2(p.end + D.minRest - 24); return h > 0 ? h : null;
 }
-function violations(D, w, ds) {          // [{kind: "rest" | "long" | "minor"}]
+function violations(D, w, ds) {          // [{kind: "rest" | "long" | "minor" | "minorHol"}]
   const wk = workOf(D, w.id, ds), out = []; if (!wk) return out;
   if (wk.hours > D.maxDay) out.push({ kind: "long", hours: wk.hours });
   const r = restBefore(D, w.id, ds, wk);
   if (r !== null && r < D.minRest) out.push({ kind: "rest", rest: r, prevEnd: workOf(D, w.id, addDays(ds, -1)).end, start: wk.start });
-  if (w.minor && nightOf(wk) > 0) out.push({ kind: "minor", night: r2(nightOf(wk)) });
+  if (w.minor && minorNight(wk) > 0) out.push({ kind: "minor", night: r2(minorNight(wk)) });
+  if (w.minor && touchesHoliday(D, ds, wk)) out.push({ kind: "minorHol" });
   return out;
 }
 
@@ -350,4 +353,4 @@ function validate(D) {                   // список нарушений це
   return e;
 }
 
-if (typeof module !== "undefined") module.exports = { physKey, deducted, absKey, earliestStart, newerVersion, hasData, fromNewer, yearBalance, ABS_NORM, parseTime, parseDate, pasteStaff, STAFF_COLS, planOf, repeatDays, copyMonth, sha256, hmac, checkCode, lockKey, codeKey, monthSig, verifyLock, setLock, keepLocked, VERSION, ABS, PERIODS, pad, iso, mdays, r2, hm, fmtT, isTime, isDate, addDays, dayType, isHoliday, calNorm, yearNorm, makeCell, work, cellOf, workOf, inStaff, nightOf, restBefore, violations, mkey, isClosed, monthStatLive, monthStat, closeMonth, openMonth, periodMonths, periodStat, overtime, normName, checkGeneral, checkShift, checkOutlet, checkWorker, parseDm, workerHasData, emptyData, migrate, validate };
+if (typeof module !== "undefined") module.exports = { minorNight, touchesHoliday, physKey, deducted, absKey, earliestStart, newerVersion, hasData, fromNewer, yearBalance, ABS_NORM, parseTime, parseDate, pasteStaff, STAFF_COLS, planOf, repeatDays, copyMonth, sha256, hmac, checkCode, lockKey, codeKey, monthSig, verifyLock, setLock, keepLocked, VERSION, ABS, PERIODS, pad, iso, mdays, r2, hm, fmtT, isTime, isDate, addDays, dayType, isHoliday, calNorm, yearNorm, makeCell, work, cellOf, workOf, inStaff, nightOf, restBefore, violations, mkey, isClosed, monthStatLive, monthStat, closeMonth, openMonth, periodMonths, periodStat, overtime, normName, checkGeneral, checkShift, checkOutlet, checkWorker, parseDm, workerHasData, emptyData, migrate, validate };

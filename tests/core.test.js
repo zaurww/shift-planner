@@ -18,8 +18,9 @@ test("сверка с Excel-моделью: симуляция I квартал�
   assert.deepStrictEqual(c.validate(D), []);
   const r1 = v => Math.round(v * 10) / 10; let checked = 0;
   for (const w of D.staff) { if (skip.has(w.id)) continue;
-    let n = 0, h = 0, v = 0, ni = 0, ho = 0;
-    for (let m = 1; m <= 3; m++) { const s = c.monthStat(D, w, 2026, m); n += s.norm; h += s.hours; ni += s.night; ho += s.hol; for (let d = 1; d <= c.mdays(2026, m); d++) v += c.violations(D, w, c.iso(2026, m, d)).length; }
+    let n = 0, h = 0, v = 0, ni = 0, ho = 0, mh = 0;
+    for (let m = 1; m <= 3; m++) { const s = c.monthStat(D, w, 2026, m); n += s.norm; h += s.hours; ni += s.night; ho += s.hol; for (let d = 1; d <= c.mdays(2026, m); d++) for (const x of c.violations(D, w, c.iso(2026, m, d))) if (x.kind === "minorHol") mh++; else v++; }   // запрета работы в праздник до 18 лет в Excel-модели нет: он считается отдельно
+    assert.strictEqual(mh, w.id === 20 ? 6 : 0, "праздники до 18 лет, работник " + w.id);   // единственный работник до 18 лет в контрольных данных: 6 смен в праздничные дни
     assert.deepStrictEqual([r1(n), r1(h), v, r1(ni), r1(ho)], fx.expected[w.id], "работник " + w.id); checked++; }
   assert.strictEqual(checked, 33);
 });
@@ -37,6 +38,21 @@ test("нарушения: отдых меньше 12 ч, больше 12 ч за
   const v = c.violations(D, w, "2026-10-11"); assert.strictEqual(v.length, 1); assert.strictEqual(v[0].kind, "rest"); assert.strictEqual(v[0].rest, 8.5);
   put(D, 1, "2026-10-20", "2", { e: "22:00" }); assert.strictEqual(c.violations(D, w, "2026-10-20")[0].kind, "long");
   w.minor = true; assert.ok(c.violations(D, w, "2026-10-10").some(x => x.kind === "minor"));
+});
+
+test("до 18 лет: ночь с 20:00 до 07:00 и запрет работы в праздник (ст. 254)", () => {
+  const D = base(), w = D.staff[0], kinds = ds => c.violations(D, w, ds).map(x => x.kind).join();
+  D.shifts.push({ code: "D", start: "10:00", end: "21:00", brk: 60 }, { code: "E", start: "06:00", end: "14:00", brk: 0 }, { code: "G", start: "09:00", end: "18:00", brk: 60 });
+  assert.strictEqual(c.minorNight(c.work(c.makeCell(D.shifts[4]))), 1); assert.strictEqual(c.minorNight(c.work(c.makeCell(D.shifts[5]))), 1);   // 20:00–21:00 и 06:00–07:00
+  assert.strictEqual(c.minorNight(c.work(c.makeCell(D.shifts[3]))), 11); assert.strictEqual(c.minorNight(c.work(c.makeCell(D.shifts[6]))), 0);   // 20:00–08:00 → 11 ч; 09:00–18:00 → 0
+  put(D, 1, "2026-10-13", "D"); put(D, 1, "2026-10-15", "E"); put(D, 1, "2026-10-17", "G");
+  put(D, 1, "2026-11-09", "G"); put(D, 1, "2026-11-06", "G"); put(D, 1, "2026-12-30", "N");   // 9 ноября — праздник; ночь с 30 на 31 декабря переходит в праздник
+  for (const ds of ["2026-10-13", "2026-10-15", "2026-10-17", "2026-11-09", "2026-11-06"]) assert.strictEqual(kinds(ds), "", "взрослому можно: " + ds);
+  w.minor = true;
+  assert.strictEqual(kinds("2026-10-13"), "minor"); assert.strictEqual(c.violations(D, w, "2026-10-13")[0].night, 1); assert.strictEqual(kinds("2026-10-15"), "minor");
+  assert.strictEqual(kinds("2026-10-17"), ""); assert.strictEqual(kinds("2026-11-06"), "");   // днём в будни и накануне праздника — можно
+  assert.strictEqual(kinds("2026-11-09"), "minorHol"); assert.strictEqual(kinds("2026-12-30"), "minor,minorHol");
+  assert.strictEqual(c.monthStat(D, w, 2026, 10).night, 0);   // ночные часы для оплаты по-прежнему 22:00–06:00
 });
 test("защита прошлого: изменение смены в настройках не меняет поставленные ячейки", () => {
   const D = base(), w = D.staff[0]; put(D, 1, "2026-10-05", "1");
