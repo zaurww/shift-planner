@@ -23,6 +23,7 @@
     const w = D.staff[0], cell = (d, id) => q(`td.day[data-id="${id || w.id}"][data-ds="2026-12-${String(d).padStart(2, "0")}"]`);
     cell(1).click(); ok("окно выбора открывается", $("pop").style.display === "block" && $("pop").querySelectorAll(".opts button").length === 3);
     $("pop").querySelector('button[data-c="7"]').click(); ok("смена поставлена со своим временем", cell(1).textContent === "7" && D.cells["1|2026-12-01"].ps === "15:00");
+    ok("остаток периода: период в заголовке, норма и часы по месяцам в подсказке", /октябрь–декабрь/.test(q("thead").textContent) && /ноябрь: норма 152, часы 0\nдекабрь: норма 175, часы 8/.test(q("td.sum[title]").title) && /Норма периода \(октябрь–декабрь\)/.test(payRows()[0].join("|")));
     cell(2).click(); const b1 = $("pop").querySelector('button[data-c="1"]'); ok("предупреждение у смены на завтра", b1.classList.contains("warn") && /7,5/.test(b1.textContent));
     b1.click(); ok("красная ячейка и причина в списке", cell(2).classList.contains("bad") && /7,5/.test($("problems").textContent));
     $("undo").click(); ok("отмена", cell(2).textContent === "" && !/7,5/.test($("problems").textContent));
