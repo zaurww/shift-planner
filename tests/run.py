@@ -11,6 +11,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 
@@ -39,9 +40,7 @@ def main():
     if not exe:
         print("браузер не найден — проверка экрана пропущена")
         return 1
-    tmp = os.path.join(ROOT, "tests", ".tmp")
-    shutil.rmtree(tmp, ignore_errors=True)
-    os.makedirs(tmp)
+    tmp = tempfile.mkdtemp(prefix="shift-planner-ui-")      # каждый запуск — своя папка вне проекта: застрявший профиль браузера не мешает следующему запуску
     html = io.open(out, encoding="utf-8").read()
     marker = "render();\n</script>"
     assert html.count(marker) == 1

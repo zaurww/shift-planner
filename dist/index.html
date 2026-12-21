@@ -27,6 +27,9 @@
   .card { background:#fff; border:1px solid var(--line); border-radius:8px; padding:10px 14px; margin-bottom:12px; }
   .card h2 { font-size:14px; margin:0 0 6px; }
   .card.note { background:#fff6d6; border-color:#e2c761; }
+  #tools { margin:0 0 10px; } #tools:empty { display:none; }
+  #ask input { font:inherit; padding:2px 6px; width:130px; } #askE { color:var(--badink); margin-left:8px; }
+  .card.msg.ok { background:#eef8f0; border-color:#9bd0a8; color:var(--ok); }
   .card.msg { background:#fff1f1; border-color:#e7a1a1; color:var(--badink); font-weight:600; position:sticky; top:52px; z-index:20; }
   .problems.none h2 { color:var(--ok); margin:0; }
   .problems ul { margin:0; padding-left:18px; max-height:150px; overflow:auto; }
@@ -46,6 +49,7 @@
   tr.group td.low { background:var(--bad); color:var(--badink); }
   td.day { width:34px; min-width:34px; height:34px; cursor:pointer; font-weight:600; font-size:14px; position:relative; }
   thead th.d { padding:4px 0; width:34px; min-width:34px; }
+  td.day { user-select:none; } td.day.in { box-shadow:inset 0 0 0 99px rgba(31,95,191,.2); }
   td.day:hover, td.day.cur { outline:2px solid var(--accent); outline-offset:-2px; }
   .we { background:var(--we); } .hol { background:var(--hol); }
   td.day.abs { background:var(--abs); color:#1d4a8f; font-size:12px; }
@@ -77,7 +81,7 @@
   .help ol { margin:4px 0 12px; padding-left:22px; } .help li { margin:3px 0; }
   .printonly { display:none; }
   @media print {
-    header, .legend, .hint, #pop, .problems, #err, #ask, .card.note { display:none !important; }
+    header, .legend, .hint, #pop, #tools, .problems, #err, #ask, .card.note { display:none !important; }
     main { padding:0; } .wrap { max-height:none; overflow:visible; border:0; } body { background:#fff; font-size:11px; }
     th.name, td.name, thead th { position:static; } td.day, thead th.d { width:24px; min-width:24px; height:22px; font-size:10px; } td.name { min-width:150px; }
     .printonly { display:block; } .printonly h2 { font-size:14px; margin:0 0 8px; } .sign { margin-top:28px; font-size:12px; }
@@ -101,6 +105,7 @@
   <div class="printonly"><h2 id="ptitle"></h2></div>
   <div id="notes"></div>
   <div class="card problems" id="problems"></div>
+  <div id="tools"></div>
   <div class="legend" id="legend"></div>
   <div id="body"></div>
   <div class="hint" id="hint"></div>
@@ -109,12 +114,12 @@
 <div id="pop"></div>
 <script>
 window.onerror = function (m, s, l) { var e = document.getElementById("err"); e.style.display = "block"; e.textContent = "JSERR: " + m + " (" + l + ")"; };
-const BUILD = "1.0.0 (a2600e32)";
+const BUILD = "1.1.0 (fdf825cf)";
 const CALENDARS = {"2026": {"check": 1922, "hol": ["01-01", "01-02", "03-08", "03-20", "03-21", "03-22", "03-23", "03-24", "05-09", "05-27", "05-28", "06-15", "06-26", "11-08", "11-09", "12-31"], "mourn": ["01-20"], "off": ["03-09", "03-25", "03-26", "03-27", "03-30", "05-11", "05-29", "11-10"]}};
 "use strict";
 // Расчётное ядро: только чистые функции, без экрана и без хранения. Встраивается в программу сборкой и подключается тестами (Node).
 // Правила расчёта и их правовое основание — docs/calculation.md. Формат данных — docs/data-format.md.
-const VERSION = 2;
+const VERSION = 3;
 const pad = n => String(n).padStart(2, "0");
 const iso = (y, m, d) => `${y}-${pad(m)}-${pad(d)}`;
 const mdays = (y, m) => new Date(y, m, 0).getDate();
@@ -182,8 +187,18 @@ function monthStat(D, w, y, m) {         // закрытый месяц отда
   const f = D.frozen && D.frozen[mkey(y, m)];
   return f && f[w.id] ? f[w.id] : monthStatLive(D, w, y, m);
 }
-function closeMonth(D, y, m) { const f = {}; for (const w of D.staff) f[w.id] = monthStatLive(D, w, y, m); D.frozen[mkey(y, m)] = f; }
-function openMonth(D, y, m) { delete D.frozen[mkey(y, m)]; }
+function closeMonth(D, y, m, key) {      // если задан код проверяющего — только с ключом этого кода; возвращает, выполнено ли
+  if (!keyOk(D, key)) return false;
+  const f = {}, mk = mkey(y, m); for (const w of D.staff) f[w.id] = monthStatLive(D, w, y, m); D.frozen[mk] = f;
+  if (D.lock) { D.lock.months[mk] = monthSig(D, key, mk); D.lock.all = listSig(D, key); }
+  return true;
+}
+function openMonth(D, y, m, key) {
+  if (!keyOk(D, key)) return false;
+  delete D.frozen[mkey(y, m)];
+  if (D.lock) { delete D.lock.months[mkey(y, m)]; D.lock.all = listSig(D, key); }
+  return true;
+}
 function periodMonths(D, m) { const p = Number(D.period) || 3, first = Math.floor((m - 1) / p) * p + 1; return Array.from({ length: p }, (_, i) => first + i); }
 function periodStat(D, w, y, m) {        // учётный период, в который входит месяц m
   let hours = 0, norm = 0, holOver = 0;
@@ -195,6 +210,91 @@ function overtime(D, w, y, m) {          // сверхурочные к опла
   if (!settle) return null;
   const p = periodStat(D, w, y, m), over = Math.max(0, -p.rest);
   return { over: r2(over), holOver: p.holOver, pay: r2(Math.max(0, over - p.holOver)) };
+}
+
+// ---------- быстрый ввод (возвращают список постановок {id, ds, cell}; сами данные не меняют) ----------
+function planOf(D, c) {                  // новая постановка по образцу ячейки: null — выходной, undefined — такой смены в справочнике уже нет
+  if (!c || !c.c) return null;           // время берётся из справочника на сегодня: копия — это новая постановка, а не перенос старого времени
+  const sh = D.shifts.find(x => String(x.code) === c.c && isTime(x.start) && isTime(x.end)); return sh ? makeCell(sh) : undefined;
+}
+function repeatDays(D, ids, from, to) {  // дни from…to повторяются по кругу до конца месяца; отсутствия и дни с фактическим временем не трогаются
+  const list = [], [y, m] = from.split("-").map(Number), d1 = +from.slice(8), k = +to.slice(8) - d1 + 1; let lost = 0;
+  for (const id of ids) for (let d = d1 + k; d <= mdays(y, m); d++) {
+    const ds = iso(y, m, d), old = cellOf(D, id, ds); if (old && (old.a || old.s || old.e)) continue;
+    const cell = planOf(D, cellOf(D, id, iso(y, m, d1 + (d - d1) % k)));
+    if (cell === undefined) lost++; else if (cell || old) list.push({ id, ds, cell });
+  }
+  return { list, lost };
+}
+function copyMonth(D, y, m) {            // смены прошлого месяца по дням недели (день минус 4 недели, для 29–31 числа — минус 5); только в пустые ячейки
+  const list = [], first = iso(y, m, 1); let lost = 0;
+  if (isClosed(D, y, m)) return { list, lost };
+  for (const w of D.staff) for (let d = 1; d <= mdays(y, m); d++) {
+    const ds = iso(y, m, d); if (!inStaff(w, ds) || cellOf(D, w.id, ds)) continue;
+    let src = addDays(ds, -28); if (src >= first) src = addDays(src, -7);
+    const cell = planOf(D, cellOf(D, w.id, src));
+    if (cell === undefined) lost++; else if (cell) list.push({ id: w.id, ds, cell });
+  }
+  return { list, lost };
+}
+
+// ---------- код проверяющего и контрольная подпись закрытых месяцев ----------
+// D.lock = { salt, check, months: { "ГГГГ-ММ": подпись }, all: подпись списка закрытых месяцев }. Сам код нигде не хранится.
+const SHA_H = [], SHA_K = [];
+for (let n = 2; SHA_K.length < 64; n++) { let p = true; for (let i = 2; i * i <= n; i++) if (n % i === 0) p = false; if (!p) continue; if (SHA_H.length < 8) SHA_H.push((Math.sqrt(n) % 1) * 4294967296 >>> 0); SHA_K.push((Math.cbrt(n) % 1) * 4294967296 >>> 0); }
+const utf8 = s => Array.from(new TextEncoder().encode(String(s)));
+const unhex = h => h.match(/../g).map(x => parseInt(x, 16));
+function sha256(data) {                  // строка (UTF-8) или массив байтов → 64 шестнадцатеричных знака
+  const b = typeof data === "string" ? utf8(data) : data.slice(), bits = b.length * 8, rot = (x, k) => (x >>> k) | (x << (32 - k));
+  b.push(128); while (b.length % 64 !== 56) b.push(0);
+  for (let i = 7; i >= 0; i--) b.push(Math.floor(bits / Math.pow(2, i * 8)) % 256);
+  const H = SHA_H.slice(), w = new Array(64);
+  for (let o = 0; o < b.length; o += 64) {
+    for (let i = 0; i < 16; i++) w[i] = (b[o + 4 * i] << 24 | b[o + 4 * i + 1] << 16 | b[o + 4 * i + 2] << 8 | b[o + 4 * i + 3]) >>> 0;
+    for (let i = 16; i < 64; i++) { const x = w[i - 15], z = w[i - 2]; w[i] = (w[i - 16] + (rot(x, 7) ^ rot(x, 18) ^ (x >>> 3)) + w[i - 7] + (rot(z, 17) ^ rot(z, 19) ^ (z >>> 10))) >>> 0; }
+    let [a, bb, c, d, e, f, g, h] = H;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (h + (rot(e, 6) ^ rot(e, 11) ^ rot(e, 25)) + ((e & f) ^ (~e & g)) + SHA_K[i] + w[i]) >>> 0, t2 = ((rot(a, 2) ^ rot(a, 13) ^ rot(a, 22)) + ((a & bb) ^ (a & c) ^ (bb & c))) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = bb; bb = a; a = (t1 + t2) >>> 0;
+    }
+    [a, bb, c, d, e, f, g, h].forEach((v, i) => { H[i] = (H[i] + v) >>> 0; });
+  }
+  return H.map(v => v.toString(16).padStart(8, "0")).join("");
+}
+function hmac(key, msg) {                // HMAC-SHA-256, ключ и сообщение — строки
+  let k = utf8(key); if (k.length > 64) k = unhex(sha256(k)); while (k.length < 64) k.push(0);
+  return sha256(k.map(x => x ^ 0x5c).concat(unhex(sha256(k.map(x => x ^ 0x36).concat(utf8(msg))))));
+}
+const checkCode = v => { const n = String(v == null ? "" : v).trim().length; return n >= 4 && n <= 32 ? null : "code"; };
+function lockKey(code, salt) { let h = sha256(salt + "|" + String(code).trim()); for (let i = 0; i < 5000; i++) h = sha256(h + salt); return h; }
+const keyCheck = key => sha256("check|" + key);
+const keyOk = (D, key) => !D.lock || (typeof key === "string" && keyCheck(key) === D.lock.check);
+function codeKey(D, code) { if (!D.lock) return null; const key = lockKey(code, D.lock.salt); return keyOk(D, key) ? key : null; }   // ключ по коду; null — код неверный
+const canon = x => Array.isArray(x) ? x.map(canon) : x && typeof x === "object" ? Object.keys(x).sort().map(k => [k, canon(x[k])]) : x;
+function monthSig(D, key, mk) {          // подпись закрытого месяца: все его ячейки и зафиксированные итоги
+  const cells = Object.keys(D.cells).filter(k => k.split("|")[1].slice(0, 7) === mk).sort().map(k => [k, D.cells[k]]);
+  return hmac(key, JSON.stringify(canon([mk, cells, D.frozen[mk] || null])));
+}
+const listSig = (D, key) => hmac(key, "all|" + Object.keys(D.lock.months).sort().join(","));
+function verifyLock(D, key) {            // что изменено в обход программы: [{mk, kind: "changed" | "unsigned" | "opened"}], {mk: null, kind: "list"}
+  const out = [], lk = D.lock;
+  for (const mk of [...new Set(Object.keys(D.frozen).concat(Object.keys(lk.months)))].sort()) {
+    if (!D.frozen[mk]) out.push({ mk, kind: "opened" }); else if (!lk.months[mk]) out.push({ mk, kind: "unsigned" }); else if (lk.months[mk] !== monthSig(D, key, mk)) out.push({ mk, kind: "changed" });
+  }
+  if (lk.all !== listSig(D, key)) out.push({ mk: null, kind: "list" });
+  return out;
+}
+function setLock(D, code, salt, skip) {  // задать или сменить код: закрытые месяцы подписываются, кроме перечисленных в skip (изменённых в обход программы)
+  const key = lockKey(code, salt); D.lock = { salt: String(salt), check: keyCheck(key), months: {}, all: "" };
+  for (const mk of Object.keys(D.frozen)) if (!(skip || []).includes(mk)) D.lock.months[mk] = monthSig(D, key, mk);
+  D.lock.all = listSig(D, key); return key;
+}
+function keepLocked(cur, next) {         // возврат к прежнему состоянию (копия дня) не трогает код и закрытые им месяцы: они берутся из текущих данных
+  if (!cur.lock) { next.lock = null; return next; }
+  const keep = JSON.parse(JSON.stringify({ cells: cur.cells, frozen: cur.frozen, lock: cur.lock })), inM = k => !!keep.frozen[k.split("|")[1].slice(0, 7)];
+  for (const k of Object.keys(next.cells)) if (inM(k)) delete next.cells[k];
+  for (const k of Object.keys(keep.cells)) if (inM(k)) next.cells[k] = keep.cells[k];
+  next.frozen = keep.frozen; next.lock = keep.lock; return next;
 }
 
 // ---------- проверки ввода (возвращают код ошибки или null) ----------
@@ -249,7 +349,7 @@ function parseDm(text, year) {           // «1.01, 20.01» → {list: ["01-01",
 const workerHasData = (D, id) => Object.keys(D.cells).some(k => k.startsWith(id + "|")) || Object.values(D.frozen || {}).some(f => f[id]);
 
 // ---------- загрузка: приведение к текущей версии и проверка целостности ----------
-function emptyData() { return { v: VERSION, org: "", period: 3, minRest: 12, maxDay: 12, outlets: [], shifts: [], staff: [], cells: {}, cal: {}, frozen: {} }; }
+function emptyData() { return { v: VERSION, org: "", period: 3, minRest: 12, maxDay: 12, outlets: [], shifts: [], staff: [], cells: {}, cal: {}, frozen: {}, lock: null }; }
 function migrate(raw) {                  // принимает содержимое файла данных любой версии; null — это не файл программы
   let D = raw && typeof raw === "object" ? (raw.D && typeof raw.D === "object" ? raw.D : raw) : null;
   if (!D || typeof D.cells !== "object" || !Array.isArray(D.staff) || !Array.isArray(D.shifts)) return null;
@@ -265,6 +365,7 @@ function migrate(raw) {                  // принимает содержим�
     }
     D.cells = cells;
   }
+  // версия 2 → 3: добавлен код проверяющего (lock); в старых файлах его нет — подставляется «не задан» ниже, остальное без изменений
   const base = emptyData();
   for (const k of Object.keys(base)) if (D[k] == null) D[k] = base[k];
   D.outlets = D.outlets.map(o => ({ name: String(o.name), min: Number(o.min) || 0 }));
@@ -290,10 +391,12 @@ function validate(D) {                   // список нарушений це
   }
   for (const [y, c] of Object.entries(D.cal)) if (!/^\d{4}$/.test(y) || !c || !["hol", "mourn", "off"].every(f => Array.isArray(c[f]) && c[f].every(x => isDate(`${y}-${x}`)))) e.push("calendar " + y);
   for (const [k, f] of Object.entries(D.frozen)) if (!/^\d{4}-\d{2}$/.test(k) || !f || typeof f !== "object") e.push("frozen " + k);
+  const hex = s => typeof s === "string" && /^[0-9a-f]{64}$/.test(s), lk = D.lock;
+  if (lk != null && !(typeof lk === "object" && typeof lk.salt === "string" && hex(lk.check) && hex(lk.all) && lk.months && typeof lk.months === "object" && Object.entries(lk.months).every(([k, v]) => /^\d{4}-\d{2}$/.test(k) && hex(v)))) e.push("lock");
   return e;
 }
 
-if (typeof module !== "undefined") module.exports = { VERSION, ABS, PERIODS, pad, iso, mdays, r2, hm, fmtT, isTime, isDate, addDays, dayType, isHoliday, calNorm, yearNorm, makeCell, work, cellOf, workOf, inStaff, nightOf, restBefore, violations, mkey, isClosed, monthStatLive, monthStat, closeMonth, openMonth, periodMonths, periodStat, overtime, normName, checkGeneral, checkShift, checkOutlet, checkWorker, parseDm, workerHasData, emptyData, migrate, validate };
+if (typeof module !== "undefined") module.exports = { planOf, repeatDays, copyMonth, sha256, hmac, checkCode, lockKey, codeKey, monthSig, verifyLock, setLock, keepLocked, VERSION, ABS, PERIODS, pad, iso, mdays, r2, hm, fmtT, isTime, isDate, addDays, dayType, isHoliday, calNorm, yearNorm, makeCell, work, cellOf, workOf, inStaff, nightOf, restBefore, violations, mkey, isClosed, monthStatLive, monthStat, closeMonth, openMonth, periodMonths, periodStat, overtime, normName, checkGeneral, checkShift, checkOutlet, checkWorker, parseDm, workerHasData, emptyData, migrate, validate };
 
 
 // ---------- тексты ----------
@@ -303,6 +406,11 @@ const T = {
     undo: "↶ Geri al", fopen: "Məlumat faylını aç", fnew: "Məlumat faylı yarat", copy: "Ehtiyat nüsxə", csv: "Excel üçün yüklə", print: "Çap", lang: "Русский",
     lock: "🔓 Ayı bağla", unlock: "🔒 Ay bağlıdır — aç", lockQ: mn => `${mn} ayı bağlansın? Növbələr və yekunlar dəyişikliklərdən qorunacaq.`, lockQV: (mn, n) => `${mn} ayında ${n} pozuntu qalıb. Yenə də bağlansın?`, unlockQ: mn => `${mn} ayı açılsın? Yekunlar cari sazlamalarla yenidən hesablanacaq.`,
     closedNote: "Ay bağlıdır: dəyişiklik etmək olmaz. Düzəliş üçün yuxarıdakı «Ay bağlıdır — aç» düyməsini basın.", yes: "Bəli", no: "Xeyr",
+    cpm: "Keçən ayın növbələrini köçür", copyQ: (a, b) => `«${a}» ayının növbələri həftənin günləri üzrə «${b}» ayına köçürülsün? Yalnız boş xanalar doldurulacaq.`, copied: n => `Qoyulan növbələr: ${n}.`, copyNone: "Köçürüləsi heç nə yoxdur: keçən ayda növbə yoxdur və ya bütün xanalar artıq doludur.", lost: n => ` Qoyulmadı: ${n} — belə növbələr artıq «Sazlamalar»da yoxdur.`,
+    selTitle: (w, a, b) => `İşçi sayı: ${w}, günlər: ${a} – ${b}`, repeat: k => `Bu ${k} günü ayın sonunadək təkrarla`, repeatP: "Məzuniyyət, xəstəlik və faktiki vaxtı yazılmış günlər dəyişmir.",
+    codeAsk: "Yoxlayıcının kodu:", closedNoteCode: "Ay yoxlayıcı tərəfindən bağlanıb: dəyişiklik etmək olmaz. Onu yalnız yoxlayıcının kodu ilə açmaq olar.",
+    sLock: "Yoxlayıcının kodu", sLockP: "Kod təyin edilibsə, ayları yalnız onu bilən şəxs bağlaya və aça bilər. Bağlanmış ay nəzarət imzası alır: proqramdan kənar edilən dəyişiklik kod daxil ediləndə aşkar olunur. Kodu unutmayın — onu bərpa etmək mümkün deyil.", sLockOn: "Kod təyin edilib.", sLockOff: "Kod təyin edilməyib: ayı istənilən istifadəçi bağlaya və aça bilər.", sLockCur: "Kod", sLockNew: "Yeni kod", sLockRep: "Təkrar", sLockSet: "Kodu təyin et", sLockChange: "Kodu dəyiş", sLockDel: "Kodu sil", sLockVerify: "Bağlanmış ayları yoxla",
+    lockSet: "Kod təyin edildi. Bağlanmış aylar imzalandı.", lockDel: "Kod silindi.", lockOk: n => `Bağlanmış aylar qaydasındadır: ${n}.`, tamper: list => `Diqqət: bağlanmış aylar proqramdan kənar dəyişdirilib: ${list}. Onları yoxlayın, açın və yenidən bağlayın.`, tamperList: "Diqqət: bağlanmış ayların siyahısı proqramdan kənar dəyişdirilib.",
     emptyNote: "Hələ işçi yoxdur. «Məlumat faylını aç» düyməsi ilə faylı açın və ya «Sazlamalar» bölməsində iş yerlərini, növbələri və işçiləri daxil edin.",
     fNone: "Fayl qoşulmayıb — məlumat yalnız bu brauzerdədir", fSaved: (n, t) => `Saxlanıldı: ${n}, ${t}`, fAsk: n => `«${n}» faylına icazə verin:`, fAskBtn: "Faylı qoş", fNoApi: "Bu brauzer faylı özü saxlaya bilmir — «Ehtiyat nüsxə» düyməsindən istifadə edin (Chrome və ya Edge tövsiyə olunur)", fErr: "Faylı saxlamaq alınmadı — «Ehtiyat nüsxə» düyməsini basın",
     fBad: "Bu fayl proqramın məlumat faylı deyil və ya zədələnib — yüklənmədi", fConflict: n => `«${n}» faylı başqa yerdə dəyişdirilib.`, fTheirs: "Fayldan yüklə", fMine: "Mənim variantımı yaz",
@@ -317,7 +425,7 @@ const T = {
     pLow: (o, k, mn) => `<b>${o}</b>: ${k} gündə işçi sayı minimumdan (${mn}) azdır — yuxarıdakı qırmızı rəqəmlərə baxın.`,
     noCal: y => `${y}-ci ilin istehsalat təqvimi daxil edilməyib: bayramlar nəzərə alınmır, normalar səhv ola bilər. «Sazlamalar» → «İstehsalat təqvimi».`,
     lgBad: "pozuntu (səbəbi yuxarıda yazılıb)", lgWe: "istirahət günü", lgHol: "bayram günü", lgAbs: "məzuniyyət / xəstəlik", lgFact: "faktiki vaxt plandan fərqlidir", lgOut: "işçi ştatda deyil",
-    hint: "Xanaya klikləyin və növbəni seçin. Klaviatura: növbənin kodu — növbəni yazır və sağa keçir, Delete — istirahət günü, oxlar — hərəkət, Enter — seçim pəncərəsi, Ctrl+Z — geri al.",
+    hint: "Xanaya klikləyin və növbəni seçin. Klaviatura: növbənin kodu — növbəni yazır və sağa keçir, Delete — istirahət günü, oxlar — hərəkət, Enter — seçim pəncərəsi, Ctrl+Z — geri al. Bir neçə xana: siçanın düyməsini basılı saxlayıb çəkin və ya Shift+oxlar — növbə hamısına birdən qoyulur.",
     pay: ["Ayın norması", "İşlənib", "Normaya nisbətən", "Gecə saatları", "Bayram saatları", "onlardan norma daxilində", "onlardan normadan artıq", "Dövrün norması", "Dövr üzrə saat", "Dövr normasından artıq", "İş vaxtından artıq iş (ödənilməli)"],
     payNote: "Aylıq vəzifə maaşı tam ödənilir. Bayram saatları: aylıq norma daxilində — maaşdan əlavə bir saatlıq maaş, normadan artıq — iki saatlıq maaş (ƏM 164.1). İş vaxtından artıq iş yalnız uçot dövrünün son ayında və ya işdən çıxma ayında hesablanır (ƏM 165.1); artıq ikiqat ödənilmiş bayram saatları ondan çıxılır — bu qayda əmək müqaviləsində yazılmalıdır.",
     tabelTitle: (o, mn, y) => `${o} — İş vaxtının uçotu tabeli: ${mn} ${y}-ci il`, planTitle: (o, mn, y) => `${o} — Növbə qrafiki: ${mn} ${y}-ci il`, sign: "Tərtib etdi: ____________________          Rəhbər: ____________________",
@@ -331,10 +439,10 @@ const T = {
     sCal: "İstehsalat təqvimi", sCalP: "Tarixlər «gün.ay» şəklində, vergüllə ayrılır. İllik norma rəsmi rəqəmlə üst-üstə düşməlidir. Bağlanmış aylar dəyişmir.",
     sHol: "İş günü hesab edilməyən bayram günləri", sMourn: "Ümumxalq hüzn günü", sOff: "Köçürülmüş istirahət günləri", sYearNorm: (y, n, a) => `${y}: illik norma ${n} saat; aylar üzrə: ${a}`, sCheckBad: c => ` — rəsmi rəqəm ${c} saatdır, tarixləri yoxlayın!`, sAddYear: y => `+ ${y}-ci ili əlavə et`,
     sSnap: "Günlük ehtiyat nüsxələr", sSnapP: "Proqram hər gün ilk dəyişiklikdən əvvəlki vəziyyəti özü yadda saxlayır (bu brauzerdə, 14 gün).", sRestore: "Qaytar", sRestoreQ: d => `${d} tarixinin əvvəlindəki vəziyyət qaytarılsın? Bunu «Geri al» ilə ləğv etmək olar.`, sNoSnap: "Hələ nüsxə yoxdur.", sBuild: "Proqramın versiyası",
-    e: { empty: "Boş saxlamaq olmaz.", dupCode: "Belə kodlu növbə artıq var.", codeLong: "Kod ən çoxu 3 işarə ola bilər.", time: "Vaxt səhvdir: başlanğıc və son fərqli olmalıdır.", tooLong: "Növbə gündəlik işin ən uzun müddətindən çoxdur.", brk: "Fasilə 0-dan 180 dəqiqəyədək olmalıdır.", dupName: "Belə adlı iş yeri artıq var.", dupWorker: "Belə adlı işçi artıq siyahıdadır.", rate: "Ştat vahidi 0,1-dən 1-dək olmalıdır.", date: "Tarix səhvdir.", dates: "İşdən çıxma tarixi işə qəbul tarixindən əvvəl ola bilməz.", cellsBefore: "İşə qəbul tarixindən əvvəl qrafikdə qeydlər var — əvvəlcə onları silin.", cellsAfter: "İşdən çıxma tarixindən sonra qrafikdə qeydlər var — əvvəlcə onları silin.", range: "Yolverilməz qiymət.", minRest: "Növbələr arasında istirahət 12 saatdan az ola bilməz (ƏM 103.4).", maxDay: "Gündəlik iş 12 saatdan çox ola bilməz (ƏM 96.1).", calDate: x => `Tarix anlaşılmadı: ${x}. Nümunə: 1.01, 20.01`, hasData: "Bu işçinin qrafikdə qeydləri var — silmək əvəzinə işdən çıxma tarixini yazın.", outletUsed: "Bu iş yerində işçilər var — silmək olmaz." },
-    help: [["Ayda bir dəfə — qrafik", ["Ayı seçin (◀ ▶).", "İşçinin sətrində günün xanasına klikləyin və növbəni seçin. Boş xana — istirahət günü.", "Növbənin yanında qırmızı yazı varsa, onu qoymaq olmaz — səbəbi orada yazılıb.", "Yuxarıdakı «Düzəldilməli» siyahısı boş olmalıdır. Cümləyə klikləsəniz, proqram həmin xananı göstərəcək.", "«Çap» düyməsi ilə qrafiki çap edin və işçiləri tanış edin."]],
+    e: { empty: "Boş saxlamaq olmaz.", dupCode: "Belə kodlu növbə artıq var.", codeLong: "Kod ən çoxu 3 işarə ola bilər.", time: "Vaxt səhvdir: başlanğıc və son fərqli olmalıdır.", tooLong: "Növbə gündəlik işin ən uzun müddətindən çoxdur.", brk: "Fasilə 0-dan 180 dəqiqəyədək olmalıdır.", dupName: "Belə adlı iş yeri artıq var.", dupWorker: "Belə adlı işçi artıq siyahıdadır.", rate: "Ştat vahidi 0,1-dən 1-dək olmalıdır.", date: "Tarix səhvdir.", dates: "İşdən çıxma tarixi işə qəbul tarixindən əvvəl ola bilməz.", cellsBefore: "İşə qəbul tarixindən əvvəl qrafikdə qeydlər var — əvvəlcə onları silin.", cellsAfter: "İşdən çıxma tarixindən sonra qrafikdə qeydlər var — əvvəlcə onları silin.", range: "Yolverilməz qiymət.", minRest: "Növbələr arasında istirahət 12 saatdan az ola bilməz (ƏM 103.4).", maxDay: "Gündəlik iş 12 saatdan çox ola bilməz (ƏM 96.1).", calDate: x => `Tarix anlaşılmadı: ${x}. Nümunə: 1.01, 20.01`, hasData: "Bu işçinin qrafikdə qeydləri var — silmək əvəzinə işdən çıxma tarixini yazın.", outletUsed: "Bu iş yerində işçilər var — silmək olmaz.", code: "Kod 4-dən 32 işarəyədək olmalıdır.", codeRep: "Kodlar üst-üstə düşmür.", codeWrong: "Kod səhvdir.", snapLock: "Bu nüsxəni qaytarmaq olmaz: orada yoxlayıcının bağladığı ayların işçiləri yoxdur." },
+    help: [["Ayda bir dəfə — qrafik", ["Ayı seçin (◀ ▶).", "İşçinin sətrində günün xanasına klikləyin və növbəni seçin. Boş xana — istirahət günü.", "Növbəni birdən bir neçə xanaya qoymaq üçün siçanın düyməsini basılı saxlayıb xanaların üzərindən çəkin və növbəni seçin. Elə oradaca — «Bu günləri ayın sonunadək təkrarla».", "Qrafik keçən aya oxşayırsa — «Keçən ayın növbələrini köçür», sonra fərqləri düzəldin.", "Növbənin yanında qırmızı yazı varsa, onu qoymaq olmaz — səbəbi orada yazılıb.", "Yuxarıdakı «Düzəldilməli» siyahısı boş olmalıdır. Cümləyə klikləsəniz, proqram həmin xananı göstərəcək.", "«Çap» düyməsi ilə qrafiki çap edin və işçiləri tanış edin."]],
            ["Ay ərzində", ["İşçi plandan fərqli işləyibsə (gec bağlanıb, tez gedib), xanaya klikləyin və faktiki vaxtı yazın.", "Məzuniyyət, xəstəlik, ödənişsiz gün — eyni pəncərədən seçilir. Həmin günlər üçün norma azalır.", "İşə gəlməyib — «İstirahət günü» seçin; əvəz edən işçiyə növbə qoyun."]],
-           ["Ayın sonu", ["«Tabel» — iş saatları gün-gün. «Çap» və ya «Excel üçün yüklə».", "«Əməkhaqqı üçün» — mühasib üçün xülasə: norma, saatlar, gecə və bayram saatları, dövrün sonunda iş vaxtından artıq iş.", "Tabel mühasibə verildikdən sonra «Ayı bağla» düyməsini basın: ay təsadüfi dəyişikliklərdən qorunacaq."]],
+           ["Ayın sonu", ["«Tabel» — iş saatları gün-gün. «Çap» və ya «Excel üçün yüklə».", "«Əməkhaqqı üçün» — mühasib üçün xülasə: norma, saatlar, gecə və bayram saatları, dövrün sonunda iş vaxtından artıq iş.", "Tabel mühasibə verildikdən sonra «Ayı bağla» düyməsini basın: ay təsadüfi dəyişikliklərdən qorunacaq.", "Ayları yoxlayıcı bağlayırsa, ayı bağlamaq və açmaq yalnız onun kodu ilə mümkündür."]],
            ["Məlumatın saxlanması", ["Bir dəfə «Məlumat faylı yarat» düyməsini basın və faylı seçdiyiniz qovluqda saxlayın (məsələn, OneDrive). Bundan sonra hər dəyişiklik həmin fayla özü yazılır.", "Proqramı yenidən açanda «Faylı qoş» düyməsi görünərsə, onu basın.", "Başqa kompüterdə işləmək üçün məlumat faylını ora köçürün və «Məlumat faylını aç» basın.", "Eyni məlumat faylı ilə eyni vaxtda yalnız bir nəfər işləməlidir.", "Səhv etdinizsə: «Geri al» (Ctrl+Z); köhnə vəziyyət — «Sazlamalar» → «Günlük ehtiyat nüsxələr»."]],
            ["Yeni işçi, yeni növbə", ["«Sazlamalar» bölməsində işçiləri, növbələri və iş yerlərini dəyişmək olar.", "İşdən çıxan işçini silməyin — işdən çıxma tarixini yazın."]]] },
   ru: { title: "График смен", months: ["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"], wd: ["Вс","Пн","Вт","Ср","Чт","Пт","Сб"],
@@ -342,6 +450,11 @@ const T = {
     undo: "↶ Отменить", fopen: "Открыть файл данных", fnew: "Создать файл данных", copy: "Резервная копия", csv: "Скачать для Excel", print: "Печать", lang: "Azərbaycanca",
     lock: "🔓 Закрыть месяц", unlock: "🔒 Месяц закрыт — открыть", lockQ: mn => `Закрыть ${mn}? Смены и итоги будут защищены от изменений.`, lockQV: (mn, n) => `В месяце ${mn} осталось нарушений: ${n}. Всё равно закрыть?`, unlockQ: mn => `Открыть ${mn}? Итоги будут пересчитаны по текущим настройкам.`,
     closedNote: "Месяц закрыт: изменения запрещены. Чтобы исправить, нажмите вверху «Месяц закрыт — открыть».", yes: "Да", no: "Нет",
+    cpm: "Скопировать смены прошлого месяца", copyQ: (a, b) => `Скопировать смены из месяца «${a}» в «${b}» по дням недели? Заполнятся только пустые ячейки.`, copied: n => `Поставлено смен: ${n}.`, copyNone: "Копировать нечего: в прошлом месяце смен нет или все ячейки уже заполнены.", lost: n => ` Не поставлено: ${n} — таких смен больше нет в «Настройках».`,
+    selTitle: (w, a, b) => `Работников: ${w}, дни: ${a} – ${b}`, repeat: k => `Повторить эти ${k} дн. до конца месяца`, repeatP: "Отпуск, больничный и дни с фактическим временем не меняются.",
+    codeAsk: "Код проверяющего:", closedNoteCode: "Месяц закрыт проверяющим: изменения запрещены. Открыть его можно только с кодом проверяющего.",
+    sLock: "Код проверяющего", sLockP: "Если задан код, закрывать и открывать месяцы может только тот, кто его знает. Закрытый месяц получает контрольную подпись: изменение в обход программы обнаруживается при вводе кода. Не забудьте код — восстановить его нельзя.", sLockOn: "Код задан.", sLockOff: "Код не задан: месяц закрывает и открывает любой пользователь.", sLockCur: "Код", sLockNew: "Новый код", sLockRep: "Ещё раз", sLockSet: "Задать код", sLockChange: "Сменить код", sLockDel: "Убрать код", sLockVerify: "Проверить закрытые месяцы",
+    lockSet: "Код задан. Закрытые месяцы подписаны.", lockDel: "Код убран.", lockOk: n => `Закрытые месяцы в порядке: ${n}.`, tamper: list => `Внимание: закрытые месяцы изменены в обход программы: ${list}. Проверьте их, откройте и закройте заново.`, tamperList: "Внимание: список закрытых месяцев изменён в обход программы.",
     emptyNote: "Работников пока нет. Откройте файл данных кнопкой «Открыть файл данных» или внесите точки, смены и работников в «Настройках».",
     fNone: "Файл не подключён — данные только в этом браузере", fSaved: (n, t) => `Сохранено: ${n}, ${t}`, fAsk: n => `Разрешите доступ к файлу «${n}»:`, fAskBtn: "Подключить файл", fNoApi: "Этот браузер не умеет сам сохранять файл — пользуйтесь кнопкой «Резервная копия» (лучше Chrome или Edge)", fErr: "Не удалось сохранить файл — нажмите «Резервная копия»",
     fBad: "Это не файл данных программы или он повреждён — не загружен", fConflict: n => `Файл «${n}» изменён в другом месте.`, fTheirs: "Загрузить из файла", fMine: "Записать мою версию",
@@ -356,7 +469,7 @@ const T = {
     pLow: (o, k, mn) => `<b>${o}</b>: в ${k} дн. людей меньше минимума (${mn}) — см. красные числа в строке точки.`,
     noCal: y => `Производственный календарь ${y} года не внесён: праздники не учитываются, нормы могут быть неверными. «Настройки» → «Производственный календарь».`,
     lgBad: "нарушение (причина написана вверху)", lgWe: "выходной", lgHol: "праздник", lgAbs: "отпуск / больничный", lgFact: "фактическое время отличается от плана", lgOut: "работник не в штате",
-    hint: "Щёлкните по ячейке и выберите смену. С клавиатуры: код смены — ставит смену и переходит вправо, Delete — выходной, стрелки — переход, Enter — окно выбора, Ctrl+Z — отменить.",
+    hint: "Щёлкните по ячейке и выберите смену. С клавиатуры: код смены — ставит смену и переходит вправо, Delete — выходной, стрелки — переход, Enter — окно выбора, Ctrl+Z — отменить. Несколько ячеек: проведите мышью с нажатой кнопкой или Shift+стрелки — смена ставится во все сразу.",
     pay: ["Норма месяца", "Отработано", "К норме", "Ночные часы", "Праздничные часы", "из них в пределах нормы", "из них сверх нормы", "Норма периода", "Часов за период", "Превышение нормы периода", "Сверхурочные к оплате"],
     payNote: "Оклад за месяц выплачивается полностью. Праздничные часы: в пределах нормы месяца — оклад плюс одна часовая ставка, сверх нормы — плюс две (ст. 164.1 ТК). Сверхурочные считаются только в последнем месяце учётного периода или в месяце увольнения (ст. 165.1); праздничные часы, уже оплаченные вдвойне, из них вычитаются — это правило нужно записать в трудовом договоре.",
     tabelTitle: (o, mn, y) => `${o} — Табель учёта рабочего времени: ${mn} ${y} года`, planTitle: (o, mn, y) => `${o} — График смен: ${mn} ${y} года`, sign: "Составил: ____________________          Руководитель: ____________________",
@@ -370,10 +483,10 @@ const T = {
     sCal: "Производственный календарь", sCalP: "Даты в виде «день.месяц», через запятую. Норма года должна совпасть с официальной цифрой. Закрытые месяцы не меняются.",
     sHol: "Нерабочие праздничные дни", sMourn: "День всенародной скорби", sOff: "Перенесённые выходные", sYearNorm: (y, n, a) => `${y}: норма года ${n} ч; по месяцам: ${a}`, sCheckBad: c => ` — официальная цифра ${c} ч, проверьте даты!`, sAddYear: y => `+ Добавить ${y} год`,
     sSnap: "Резервные копии по дням", sSnapP: "Программа сама запоминает состояние перед первым изменением каждого дня (в этом браузере, 14 дней).", sRestore: "Вернуть", sRestoreQ: d => `Вернуть состояние на начало ${d}? Это можно отменить кнопкой «Отменить».`, sNoSnap: "Копий пока нет.", sBuild: "Версия программы",
-    e: { empty: "Нельзя оставить пустым.", dupCode: "Смена с таким кодом уже есть.", codeLong: "Код — не длиннее 3 знаков.", time: "Время неверное: начало и конец должны различаться.", tooLong: "Смена длиннее наибольшей работы за день.", brk: "Перерыв — от 0 до 180 минут.", dupName: "Точка с таким названием уже есть.", dupWorker: "Работник с таким именем уже есть в списке.", rate: "Ставка — от 0,1 до 1.", date: "Дата неверная.", dates: "Дата увольнения не может быть раньше даты приёма.", cellsBefore: "В графике есть записи раньше даты приёма — сначала уберите их.", cellsAfter: "В графике есть записи позже даты увольнения — сначала уберите их.", range: "Недопустимое значение.", minRest: "Отдых между сменами не может быть меньше 12 часов (ст. 103.4 ТК).", maxDay: "Работа за день не может быть больше 12 часов (ст. 96.1 ТК).", calDate: x => `Дата не распознана: ${x}. Пример: 1.01, 20.01`, hasData: "У этого работника есть записи в графике — вместо удаления поставьте дату увольнения.", outletUsed: "На этой точке есть работники — удалить нельзя." },
-    help: [["Раз в месяц — график", ["Выберите месяц (◀ ▶).", "В строке работника щёлкните по ячейке дня и выберите смену. Пустая ячейка — выходной.", "Если рядом со сменой красная надпись, ставить её нельзя — причина написана там же.", "Список «Нужно исправить» вверху должен быть пустым. Щелчок по фразе покажет нужную ячейку.", "Кнопкой «Печать» распечатайте график и ознакомьте работников."]],
+    e: { empty: "Нельзя оставить пустым.", dupCode: "Смена с таким кодом уже есть.", codeLong: "Код — не длиннее 3 знаков.", time: "Время неверное: начало и конец должны различаться.", tooLong: "Смена длиннее наибольшей работы за день.", brk: "Перерыв — от 0 до 180 минут.", dupName: "Точка с таким названием уже есть.", dupWorker: "Работник с таким именем уже есть в списке.", rate: "Ставка — от 0,1 до 1.", date: "Дата неверная.", dates: "Дата увольнения не может быть раньше даты приёма.", cellsBefore: "В графике есть записи раньше даты приёма — сначала уберите их.", cellsAfter: "В графике есть записи позже даты увольнения — сначала уберите их.", range: "Недопустимое значение.", minRest: "Отдых между сменами не может быть меньше 12 часов (ст. 103.4 ТК).", maxDay: "Работа за день не может быть больше 12 часов (ст. 96.1 ТК).", calDate: x => `Дата не распознана: ${x}. Пример: 1.01, 20.01`, hasData: "У этого работника есть записи в графике — вместо удаления поставьте дату увольнения.", outletUsed: "На этой точке есть работники — удалить нельзя.", code: "Код — от 4 до 32 знаков.", codeRep: "Коды не совпадают.", codeWrong: "Код неверный.", snapLock: "Эту копию вернуть нельзя: в ней нет работников из месяцев, закрытых проверяющим." },
+    help: [["Раз в месяц — график", ["Выберите месяц (◀ ▶).", "В строке работника щёлкните по ячейке дня и выберите смену. Пустая ячейка — выходной.", "Чтобы поставить смену сразу в несколько ячеек, проведите по ним мышью с нажатой кнопкой и выберите смену. Там же — «Повторить эти дни до конца месяца».", "Если график похож на прошлый месяц — «Скопировать смены прошлого месяца», затем поправьте отличия.", "Если рядом со сменой красная надпись, ставить её нельзя — причина написана там же.", "Список «Нужно исправить» вверху должен быть пустым. Щелчок по фразе покажет нужную ячейку.", "Кнопкой «Печать» распечатайте график и ознакомьте работников."]],
            ["В течение месяца", ["Работник отработал не по плану (закрылись позже, ушёл раньше) — щёлкните по ячейке и впишите фактическое время.", "Отпуск, больничный, день без оплаты выбираются в том же окне. На эти дни норма уменьшается.", "Не вышел — выберите «Выходной»; заменившему поставьте смену."]],
-           ["Конец месяца", ["«Табель» — часы по дням. «Печать» или «Скачать для Excel».", "«Для зарплаты» — свод для бухгалтера: норма, часы, ночные и праздничные часы, в конце периода — сверхурочные.", "Когда табель передан бухгалтеру, нажмите «Закрыть месяц»: он будет защищён от случайных изменений."]],
+           ["Конец месяца", ["«Табель» — часы по дням. «Печать» или «Скачать для Excel».", "«Для зарплаты» — свод для бухгалтера: норма, часы, ночные и праздничные часы, в конце периода — сверхурочные.", "Когда табель передан бухгалтеру, нажмите «Закрыть месяц»: он будет защищён от случайных изменений.", "Если месяцы закрывает проверяющий, закрыть и открыть месяц можно только с его кодом."]],
            ["Где хранятся данные", ["Один раз нажмите «Создать файл данных» и сохраните файл в выбранной папке (например, OneDrive). После этого каждое изменение само записывается в этот файл.", "Если при следующем открытии программы появилась кнопка «Подключить файл» — нажмите её.", "Чтобы работать на другом компьютере, перенесите туда файл данных и нажмите «Открыть файл данных».", "С одним файлом данных одновременно должен работать один человек.", "Ошиблись — «Отменить» (Ctrl+Z); состояние прошлых дней — «Настройки» → «Резервные копии по дням»."]],
            ["Новый работник, новая смена", ["В «Настройках» меняются работники, смены и точки.", "Уволенного не удаляйте — поставьте дату увольнения."]]] } };
 
@@ -392,7 +505,7 @@ const today = new Date();
 let ui = { lang: localStorage.getItem(LKEY) || "az", year: today.getFullYear(), month: today.getMonth() + 1, view: "plan" };
 { const s = parseWrapped(localStorage.getItem(KEY) || ""); if (s) { D = s.D; stamp = s.saved; } }
 location.hash.slice(1).split("&").forEach(p => { const [k, v] = p.split("="); if (k === "lang" || k === "view") ui[k] = v; if (k === "month" || k === "year") ui[k] = +v; });
-let cur = null, fh = null, fstate = "none", fname = "", ftime = "", lastMod = 0, undoStack = [], saveTimer = null, setMsg = "", snaps = [];
+let cur = null, sel = null, drag = null, dragged = false, msgOk = false, fh = null, fstate = "none", fname = "", ftime = "", lastMod = 0, undoStack = [], saveTimer = null, setMsg = "", snaps = [];
 const $ = id => document.getElementById(id);
 const L = () => T[ui.lang];
 const num = x => String(r2(x)).replace(".", ",");
@@ -427,7 +540,10 @@ function changed() {                     // после любого измене
   try { localStorage.setItem(KEY, wrap()); } catch (e) {}
   clearTimeout(saveTimer); saveTimer = setTimeout(writeFile, 300);
 }
-function mutate(fn) { const before = JSON.stringify(D); snapshot(before); undoStack.push(before); if (undoStack.length > 60) undoStack.shift(); fn(); setMsg = ""; changed(); render(); }
+function mutate(fn, o) {                 // o: msg — фраза после изменения, ok — она не об ошибке, noUndo — действие с кодом проверяющего, отменить его нельзя
+  o = o || {}; const before = JSON.stringify(D); snapshot(before); undoStack.push(before); if (undoStack.length > 60) undoStack.shift();
+  fn(); if (o.noUndo) undoStack = []; setMsg = o.msg || ""; msgOk = !!o.ok; changed(); render();
+}
 function undo() { if (!undoStack.length) return; D = JSON.parse(undoStack.pop()); changed(); closePop(); render(); }
 async function connect(handle, mode) {   // mode: "new" — записать текущее; "open" — взять из файла; "resume" — взять более свежее из двух
   let got = null;
@@ -444,7 +560,7 @@ async function fileNew() { if (!window.showSaveFilePicker) return backup(); try 
 async function fileRegrant() { try { if ((await fh.requestPermission({ mode: "readwrite" })) === "granted") await connect(fh, "resume"); } catch (e) {} }
 function download(name, text, type) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
 function backup() { download(`novbe-qrafiki-${new Date().toISOString().slice(0, 10)}.json`, wrap(), "application/json"); }
-function loadText(text) { const got = parseWrapped(text); if (!got) { fstate = fh ? fstate : "bad"; setMsg = L().fBad; render(); return false; } undoStack.push(JSON.stringify(D)); D = got.D; if (fstate === "bad") fstate = "none"; changed(); render(); return true; }
+function loadText(text) { const got = parseWrapped(text); if (!got) { fstate = fh ? fstate : "bad"; setMsg = L().fBad; msgOk = false; render(); return false; } undoStack.push(JSON.stringify(D)); D = got.D; if (fstate === "bad") fstate = "none"; changed(); render(); return true; }
 function loadFallback() { const i = document.createElement("input"); i.type = "file"; i.accept = ".json"; i.onchange = () => { const r = new FileReader(); r.onload = () => loadText(String(r.result)); r.readAsText(i.files[0]); }; i.click(); }
 (async () => {
   await loadSnaps();
@@ -456,6 +572,30 @@ function loadFallback() { const i = document.createElement("input"); i.type = "f
 
 // ---------- вопрос с подтверждением ----------
 function ask(text, onYes) { const a = $("ask"), t = L(); a.innerHTML = `${esc(text)} <button class="primary small" id="askY">${t.yes}</button><button class="small" id="askN">${t.no}</button>`; a.style.display = "block"; $("askY").onclick = () => { a.style.display = "none"; onYes(); }; $("askN").onclick = () => { a.style.display = "none"; }; }
+function askCode(text, onKey) {          // вопрос с кодом проверяющего: действие выполняется только при верном коде
+  const a = $("ask"), t = L(); a.innerHTML = `${esc(text)} ${t.codeAsk} <input type="password" id="askC" autocomplete="new-password"> <button class="primary small" id="askY">${t.yes}</button><button class="small" id="askN">${t.no}</button><b id="askE"></b>`; a.style.display = "block"; $("askC").focus();
+  const go = () => { const key = codeKey(D, $("askC").value); if (!key) { $("askE").textContent = t.e.codeWrong; $("askC").select(); return; } a.style.display = "none"; onKey(key); };
+  $("askY").onclick = go; $("askC").onkeydown = e => { if (e.key === "Enter") go(); }; $("askN").onclick = () => { a.style.display = "none"; };
+}
+const mname = mk => `${L().months[+mk.slice(5) - 1].toLowerCase()} ${mk.slice(0, 4)}`;
+const tamperText = bad => { const ms = bad.filter(x => x.mk).map(x => mname(x.mk)); return ms.length ? L().tamper(ms.join(", ")) : bad.length ? L().tamperList : ""; };
+
+// ---------- выделение нескольких ячеек ----------
+const rowOrder = () => byOutlet().flatMap(g => g.team.filter(visible)).map(w => w.id);
+function rangeBox() {                    // выделение «работники × дни» между текущей ячейкой и вторым углом; без второго угла — одна ячейка
+  if (!cur) return null; const o = rowOrder(), e = sel || cur, i1 = o.indexOf(cur.id), i2 = o.indexOf(e.id); if (i1 < 0 || i2 < 0) return null;
+  const from = cur.ds < e.ds ? cur.ds : e.ds, to = cur.ds < e.ds ? e.ds : cur.ds;
+  return { ids: o.slice(Math.min(i1, i2), Math.max(i1, i2) + 1), from, to, days: +to.slice(8) - +from.slice(8) + 1 };
+}
+const multi = box => !!box && (box.ids.length > 1 || box.days > 1);
+const inBox = (box, id, ds) => multi(box) && box.ids.includes(id) && ds >= box.from && ds <= box.to;
+const rangeCells = (box, cell) => box.ids.flatMap(id => Array.from({ length: box.days }, (_, i) => ({ id, ds: addDays(box.from, i), cell })));
+function paintSel() { const box = rangeBox(); document.querySelectorAll("td.day").forEach(td => td.classList.toggle("in", inBox(box, +td.dataset.id, td.dataset.ds))); }
+function copyPrev() {
+  const t = L(), { year: y, month: m } = ui, pm = m === 1 ? 12 : m - 1, py = m === 1 ? y - 1 : y, r = copyMonth(D, y, m); closePop();
+  if (!r.list.length) { setMsg = t.copyNone + (r.lost ? t.lost(r.lost) : ""); msgOk = false; return render(); }
+  ask(t.copyQ(mname(mkey(py, pm)), mname(mkey(y, m))), () => { const q = copyMonth(D, y, m); sel = null; setCells(q.list, { msg: t.copied(q.list.length) + (q.lost ? t.lost(q.lost) : ""), ok: !q.lost }); });
+}
 
 // ---------- расчёт для экрана ----------
 function problems() {
@@ -504,13 +644,14 @@ function render() {
   const t = L(), { year: y, month: m } = ui, grid = ui.view === "plan" || ui.view === "hours", closed = closedNow();
   const mn = t.months[m - 1].toLowerCase();
   $("ptitle").textContent = ui.view === "plan" ? t.planTitle(D.org, mn, y) : t.tabelTitle(D.org, mn, y); $("sign").textContent = t.sign;
-  $("notes").innerHTML = (setMsg ? `<div class="card msg">${esc(setMsg)}</div>` : "") + (!D.staff.length && ui.view !== "set" && ui.view !== "help" ? `<div class="card note">${t.emptyNote}</div>` : "") + (closed && grid ? `<div class="card note">${t.closedNote}</div>` : "");
+  $("notes").innerHTML = (setMsg ? `<div class="card msg${msgOk ? " ok" : ""}">${esc(setMsg)}</div>` : "") + (!D.staff.length && ui.view !== "set" && ui.view !== "help" ? `<div class="card note">${t.emptyNote}</div>` : "") + (closed && grid ? `<div class="card note">${D.lock ? t.closedNoteCode : t.closedNote}</div>` : "");
+  $("tools").innerHTML = ui.view === "plan" && D.staff.length && !closed ? `<button id="cpm">${t.cpm}</button>` : ""; if ($("cpm")) $("cpm").onclick = copyPrev;
   const pr = grid && D.staff.length ? problems() : [], box = $("problems");
   if (grid && !D.cal[y]) pr.unshift({ id: null, ds: null, html: `<b>${t.noCal(y)}</b>` });
   box.style.display = grid && D.staff.length ? "" : "none"; $("legend").style.display = ui.view === "plan" && D.staff.length ? "" : "none";
   box.className = "card problems" + (pr.length ? "" : " none");
   box.innerHTML = pr.length ? `<h2>${t.probs(pr.length)}</h2><ul>${pr.map((p, i) => `<li data-i="${i}" class="${p.ds ? "go" : ""}">${p.html}</li>`).join("")}</ul>` : `<h2>${t.none}</h2>`;
-  box.querySelectorAll("li.go").forEach(li => li.onclick = () => { const p = pr[+li.dataset.i]; cur = { id: p.id, ds: p.ds }; ui.view = "plan"; render(); const el = document.querySelector("td.day.cur"); if (el) el.scrollIntoView({ block: "center", inline: "center" }); });
+  box.querySelectorAll("li.go").forEach(li => li.onclick = () => { const p = pr[+li.dataset.i]; cur = { id: p.id, ds: p.ds }; sel = null; ui.view = "plan"; render(); const el = document.querySelector("td.day.cur"); if (el) el.scrollIntoView({ block: "center", inline: "center" }); });
   $("legend").innerHTML = `<span><i style="background:var(--bad)"></i>${t.lgBad}</span><span><i style="background:var(--we)"></i>${t.lgWe}</span><span><i style="background:var(--hol)"></i>${t.lgHol}</span><span><i style="background:var(--abs)"></i>${t.lgAbs}</span><span><i style="background:var(--accent);border-radius:50%;width:8px;height:8px"></i>${t.lgFact}</span><span><i style="background:repeating-linear-gradient(45deg,#f3f3f3,#f3f3f3 3px,#d9d9d9 3px,#d9d9d9 6px)"></i>${t.lgOut}</span>`;
   $("hint").textContent = !D.staff.length ? "" : ui.view === "plan" ? t.hint : ui.view === "pay" ? t.payNote : "";
   const body = $("body");
@@ -518,7 +659,7 @@ function render() {
   if (ui.view === "help") { body.innerHTML = `<div class="card help">${t.help.map(([h, items]) => `<h2>${h}</h2><ol>${items.map(x => `<li>${x}</li>`).join("")}</ol>`).join("")}</div>`; return; }
   if (!D.staff.length) { body.innerHTML = ""; return; }
   if (ui.view === "pay") { body.innerHTML = `<div class="wrap"><table class="pay">${payRows().map((r, i) => i ? `<tr><td class="name">${esc(r[0])}<small>${esc(r[1])}</small></td>${r.slice(2).map(x => `<td>${x}</td>`).join("")}</tr>` : `<thead><tr><th class="name">${r[0]}</th>${r.slice(2).map(x => `<th>${x}</th>`).join("")}</tr></thead>`).join("")}</table></div>`; return; }
-  const nd = mdays(y, m), hrs = ui.view === "hours";
+  const nd = mdays(y, m), hrs = ui.view === "hours", rb = rangeBox();
   let h = `<div class="wrap"><table class="${closed ? "closed" : ""}"><thead><tr><th class="name">${t.worker}</th>`;
   for (let d = 1; d <= nd; d++) h += `<th class="d ${dcls(iso(y, m, d))}">${d}<br>${t.wd[new Date(y, m - 1, d).getDay()]}</th>`;
   h += (hrs ? [t.daysW, t.hours, t.night, t.holH, t.norm] : [t.hours, t.norm, t.rest]).map(x => `<th class="sum">${x}</th>`).join("") + "</tr></thead><tbody>";
@@ -536,6 +677,7 @@ function render() {
         else if (c && c.a) { cls += " abs"; txt = t.abs[c.a]; }
         else if (wk) { txt = hrs ? num(wk.hours) : esc(c.c); if (hrs) cls += " hrs"; if (violations(D, w, ds).length) cls += " bad"; if (c.s || c.e) cls += " fact"; }
         if (cur && cur.id === w.id && cur.ds === ds) cls += " cur";
+        if (inBox(rb, w.id, ds)) cls += " in";
         h += `<td class="${cls}" data-id="${w.id}" data-ds="${ds}">${txt}</td>`;
       }
       const s = monthStat(D, w, y, m), p = periodStat(D, w, y, m);
@@ -545,7 +687,12 @@ function render() {
     }
   }
   body.innerHTML = h + "</tbody></table></div>";
-  if (!closed) body.querySelectorAll("td.day:not(.out)").forEach(td => td.onclick = ev => { cur = { id: +td.dataset.id, ds: td.dataset.ds }; render(); openPop(); ev.stopPropagation(); });
+  if (!closed) body.querySelectorAll("td.day:not(.out)").forEach(td => {
+    const at = () => ({ id: +td.dataset.id, ds: td.dataset.ds });
+    td.onmousedown = ev => { if (ev.button === 0 && !ev.shiftKey) drag = at(); };          // провести мышью с нажатой кнопкой — выделить несколько ячеек
+    td.onmouseenter = ev => { if (!drag || !(ev.buttons & 1)) return; const p = at(); if (!drag.moved && p.id === drag.id && p.ds === drag.ds) return; cur = { id: drag.id, ds: drag.ds }; sel = p; drag.moved = true; closePop(); paintSel(); };
+    td.onclick = ev => { const p = at(); if (ev.shiftKey && cur) sel = p; else { cur = p; sel = null; } render(); openPop(); ev.stopPropagation(); };
+  });
 }
 
 function payRows() {
@@ -566,14 +713,27 @@ function tabelRows() {
 }
 
 // ---------- окно выбора смены ----------
-function setCell(id, ds, cell) {         // единственное место, где меняется ячейка: закрытый месяц и дни вне штата не трогаем
-  const [y, m] = ds.split("-").map(Number), w = D.staff.find(x => x.id === id);
-  if (!w || isClosed(D, y, m) || !inStaff(w, ds)) return false;
-  mutate(() => { const k = id + "|" + ds; if (cell === null) delete D.cells[k]; else D.cells[k] = cell; });
-  return true;
+function setCells(list, o) {             // единственное место, где меняются ячейки: закрытый месяц и дни вне штата не трогаем; весь список — один шаг отмены
+  const ok = list.filter(({ id, ds }) => { const [y, m] = ds.split("-").map(Number), w = D.staff.find(x => x.id === id); return w && !isClosed(D, y, m) && inStaff(w, ds); });
+  if (!ok.length) return 0;
+  mutate(() => { for (const { id, ds, cell } of ok) { const k = id + "|" + ds; if (cell === null) delete D.cells[k]; else D.cells[k] = Object.assign({}, cell); } }, o);
+  return ok.length;
 }
+const setCell = (id, ds, cell) => setCells([{ id, ds, cell }]) > 0;
 function openPop() {
   const t = L(), pop = $("pop"), td = document.querySelector("td.day.cur"); if (!td || !cur || closedNow()) return closePop();
+  const box = rangeBox();
+  if (multi(box)) {                      // несколько ячеек: смена или отсутствие ставится во все сразу
+    let h = `<h3>${t.selTitle(box.ids.length, dlabel(box.from), dlabel(box.to))}</h3><div class="opts">`;
+    for (const sh of D.shifts) if (isTime(sh.start) && isTime(sh.end) && sh.code) h += `<button data-c="${esc(sh.code)}"><span><b>${esc(sh.code)}</b> · ${sh.start}–${sh.end}</span></button>`;
+    h += `</div><div class="row"><button data-a="">${t.off}</button><button data-a="M">${t.vac}</button><button data-a="X">${t.sick}</button><button data-a="O">${t.unpaid}</button></div>`;
+    if (box.days > 1 && +box.to.slice(8) < mdays(ui.year, ui.month)) h += `<div class="fact"><button id="rep">${t.repeat(box.days)}</button><div style="margin-top:4px">${t.repeatP}</div></div>`;
+    pop.innerHTML = h;
+    pop.querySelectorAll("button[data-c]").forEach(b => b.onclick = () => { setCells(rangeCells(box, makeCell(D.shifts.find(x => String(x.code) === b.dataset.c)))); closePop(); });
+    pop.querySelectorAll("button[data-a]").forEach(b => b.onclick = () => { setCells(rangeCells(box, b.dataset.a ? { a: b.dataset.a } : null)); closePop(); });
+    if ($("rep")) $("rep").onclick = () => { const r = repeatDays(D, box.ids, box.from, box.to), msg = r.lost ? t.lost(r.lost).trim() : ""; closePop(); sel = null; if (!setCells(r.list, { msg })) { setMsg = msg; msgOk = false; render(); } };
+    return placePop(td);
+  }
   const w = D.staff.find(x => x.id === cur.id), c = cellOf(D, cur.id, cur.ds) || {}, wk = work(c);
   const same = sh => c.c === String(sh.code) && c.ps === sh.start && c.pe === sh.end && (c.b || 0) === (Number(sh.brk) || 0);
   let h = `<h3>${esc(w.name)} — ${dlabel(cur.ds)}</h3>`;
@@ -594,7 +754,10 @@ function openPop() {
   const upd = () => { const s = $("fs").value, e = $("fe").value, n = plan(); if (isTime(s) && s !== c.ps) n.s = s; if (isTime(e) && e !== c.pe) n.e = e; setCell(cur.id, cur.ds, n); openPop(); };
   if ($("fs")) { $("fs").onchange = upd; $("fe").onchange = upd; }
   if ($("fr")) $("fr").onclick = () => { setCell(cur.id, cur.ds, plan()); openPop(); };
-  const r = td.getBoundingClientRect();
+  placePop(td);
+}
+function placePop(td) {
+  const pop = $("pop"), r = td.getBoundingClientRect();
   pop.style.display = "block";
   pop.style.left = (window.scrollX + Math.max(8, Math.min(r.left, document.documentElement.clientWidth - 406))) + "px";
   const ph = pop.offsetHeight, below = r.bottom + 6, above = r.top - ph - 6;
@@ -630,11 +793,14 @@ function settingsHtml() {
     h += `<table><tr><td><b>${y}</b></td><td></td></tr><tr><td>${t.sHol}</td><td>${inp(`c.${y}.hol`, dm(D.cal[y].hol), 620)}</td></tr><tr><td>${t.sMourn}</td><td>${inp(`c.${y}.mourn`, dm(D.cal[y].mourn), 620)}</td></tr><tr><td>${t.sOff}</td><td>${inp(`c.${y}.off`, dm(D.cal[y].off), 620)}</td></tr></table><p class="norms${bad ? " bad" : ""}">${t.sYearNorm(y, num(sum), n.join(" · "))}${bad ? t.sCheckBad(chk) : ""}</p>`; }
   const ny = years.length ? +years[years.length - 1] + 1 : ui.year;
   h += `<button data-add="c.${ny}">${t.sAddYear(ny)}</button></div>`;
+  const pw = id => `<input type="password" id="${id}" autocomplete="new-password" style="width:160px">`;
+  h += `<div class="card set"><h2>${t.sLock}</h2><p>${t.sLockP}</p><p><b>${D.lock ? t.sLockOn : t.sLockOff}</b></p><table>${D.lock ? `<tr><td>${t.sLockCur}</td><td>${pw("lk0")}</td><td><button data-lock="verify">${t.sLockVerify}</button> <button data-lock="del">${t.sLockDel}</button></td></tr>` : ""}
+    <tr><td>${t.sLockNew}</td><td>${pw("lk1")}</td><td></td></tr><tr><td>${t.sLockRep}</td><td>${pw("lk2")}</td><td><button data-lock="set">${D.lock ? t.sLockChange : t.sLockSet}</button></td></tr></table></div>`;
   h += `<div class="card set"><h2>${t.sSnap}</h2><p>${t.sSnapP}</p>${snaps.length ? `<table>${snaps.map(k => `<tr><td>${k.slice(5).split("-").reverse().join(".")}</td><td><button class="small" data-snap="${k}">${t.sRestore}</button></td></tr>`).join("")}</table>` : `<p>${t.sNoSnap}</p>`}<p>${t.sBuild}: ${BUILD}</p></div>`;
   return h;
 }
 function bindSettings() {
-  const body = $("body"), t = L(), fail = code => { setMsg = typeof code === "string" && t.e[code] ? t.e[code] : code; render(); window.scrollTo(0, 0); };
+  const body = $("body"), t = L(), fail = code => { msgOk = false; setMsg = typeof code === "string" && t.e[code] ? t.e[code] : code; render(); window.scrollTo(0, 0); };
   body.querySelectorAll("[data-k]").forEach(el => el.onchange = () => {
     const [kind, i, f] = el.dataset.k.split("."), raw = el.value.trim(), v = el.type === "checkbox" ? el.checked : el.type === "number" ? (raw === "" ? "" : Number(raw)) : raw;
     let err = null, cal = null;
@@ -666,33 +832,52 @@ function bindSettings() {
     if (kind === "o" && D.staff.some(w => w.outlet === item.name)) return fail("outletUsed");
     ask(t.sDelQ(kind === "h" ? `${item.code} · ${item.start}–${item.end}` : item.name), () => mutate(() => { list.splice(+i, 1); }));
   });
-  body.querySelectorAll("[data-snap]").forEach(b => b.onclick = () => ask(t.sRestoreQ(b.dataset.snap.slice(5).split("-").reverse().join(".")), async () => { const txt = await idb("readonly", s => s.get(b.dataset.snap)); const d = txt && migrate(JSON.parse(txt)); if (d && !validate(d).length) mutate(() => { D = d; }); }));
+  body.querySelectorAll("[data-snap]").forEach(b => b.onclick = () => ask(t.sRestoreQ(b.dataset.snap.slice(5).split("-").reverse().join(".")), async () => { const txt = await idb("readonly", s => s.get(b.dataset.snap)); const d = txt && migrate(JSON.parse(txt)); if (!d || validate(d).length) return; const n = keepLocked(D, d); if (validate(n).length) return fail("snapLock"); mutate(() => { D = n; }); }));
+  body.querySelectorAll("[data-lock]").forEach(b => b.onclick = () => {
+    const act = b.dataset.lock, key = D.lock ? codeKey(D, $("lk0").value) : null;
+    if (D.lock && !key) return fail("codeWrong");
+    const bad = key ? verifyLock(D, key) : [], warn = tamperText(bad);
+    if (act === "verify") { setMsg = warn || t.lockOk(Object.keys(D.frozen).length); msgOk = !warn; render(); window.scrollTo(0, 0); return; }
+    if (act === "del") return mutate(() => { D.lock = null; }, { noUndo: true, msg: (warn ? warn + " " : "") + t.lockDel, ok: !warn });
+    const code = $("lk1").value, err = checkCode(code) || (code.trim() !== $("lk2").value.trim() ? "codeRep" : null); if (err) return fail(err);
+    const salt = Array.from(crypto.getRandomValues(new Uint8Array(8)), x => x.toString(16).padStart(2, "0")).join("");
+    mutate(() => { setLock(D, code, salt, bad.filter(x => x.mk).map(x => x.mk)); }, { noUndo: true, msg: (warn ? warn + " " : "") + t.lockSet, ok: !warn });
+  });
 }
 
 // ---------- события ----------
-document.addEventListener("click", e => { if (!$("pop").contains(e.target)) closePop(); });
+document.addEventListener("click", e => { if (dragged) return; if (!$("pop").contains(e.target)) closePop(); });
+document.addEventListener("mouseup", () => { if (drag && drag.moved && multi(rangeBox())) { dragged = true; setTimeout(() => { dragged = false; }, 0); render(); openPop(); } drag = null; });
 document.addEventListener("keydown", e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && e.target.tagName !== "INPUT") { undo(); e.preventDefault(); return; }
   if (!cur || ui.view !== "plan" || ["INPUT", "SELECT"].includes(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
-  const order = byOutlet().flatMap(g => g.team.filter(visible)).map(w => w.id), nd = mdays(ui.year, ui.month);
-  const move = (dr, dc) => { const i = Math.max(0, Math.min(order.length - 1, order.indexOf(cur.id) + dr)), d = Math.max(1, Math.min(nd, +cur.ds.slice(8) + dc)); cur = { id: order[i], ds: iso(ui.year, ui.month, d) }; closePop(); render(); const el = document.querySelector("td.day.cur"); if (el) el.scrollIntoView({ block: "nearest", inline: "nearest" }); };
+  const order = rowOrder(), nd = mdays(ui.year, ui.month), box = rangeBox(), many = multi(box);
+  const near = (p, dr, dc) => ({ id: order[Math.max(0, Math.min(order.length - 1, order.indexOf(p.id) + dr))], ds: iso(ui.year, ui.month, Math.max(1, Math.min(nd, +p.ds.slice(8) + dc))) });
+  const move = (dr, dc, ext) => {        // с Shift — растянуть выделение, без него — перейти
+    if (ext) sel = near(sel || cur, dr, dc); else { cur = near(cur, dr, dc); sel = null; }
+    closePop(); render(); const p = sel || cur, el = document.querySelector(`td.day[data-id="${p.id}"][data-ds="${p.ds}"]`); if (el) el.scrollIntoView({ block: "nearest", inline: "nearest" });
+  };
   const step = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] }[e.key];
-  if (step) { move(...step); e.preventDefault(); return; }
-  if (e.key === "Escape") { closePop(); return; }
+  if (step) { move(step[0], step[1], e.shiftKey); e.preventDefault(); return; }
+  if (e.key === "Escape") { closePop(); if (sel) { sel = null; render(); } return; }
   if (e.key === "Enter") { openPop(); e.preventDefault(); return; }
-  if (e.key === "Delete" || e.key === "Backspace") { setCell(cur.id, cur.ds, null); closePop(); e.preventDefault(); return; }
+  if (e.key === "Delete" || e.key === "Backspace") { if (many) setCells(rangeCells(box, null)); else setCell(cur.id, cur.ds, null); closePop(); e.preventDefault(); return; }
   const sh = e.key.length === 1 && D.shifts.find(x => String(x.code).toLowerCase() === e.key.toLowerCase() && isTime(x.start) && isTime(x.end));
-  if (sh && setCell(cur.id, cur.ds, makeCell(sh))) move(0, 1);
+  if (sh && many) { closePop(); setCells(rangeCells(box, makeCell(sh))); }
+  else if (sh && setCell(cur.id, cur.ds, makeCell(sh))) move(0, 1);
 });
-const go = by => { let m = ui.month + by, y = ui.year; if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; } ui.month = m; ui.year = y; cur = null; closePop(); $("ask").style.display = "none"; render(); };
+const go = by => { let m = ui.month + by, y = ui.year; if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; } ui.month = m; ui.year = y; cur = null; sel = null; closePop(); $("ask").style.display = "none"; render(); };
 $("prev").onclick = () => go(-1); $("next").onclick = () => go(1);
-for (const v of ["plan", "hours", "pay", "set", "help"]) $("v" + v).onclick = () => { ui.view = v; setMsg = ""; closePop(); $("ask").style.display = "none"; render(); };
+for (const v of ["plan", "hours", "pay", "set", "help"]) $("v" + v).onclick = () => { ui.view = v; setMsg = ""; sel = null; closePop(); $("ask").style.display = "none"; render(); };
 $("lang").onclick = () => { ui.lang = ui.lang === "az" ? "ru" : "az"; try { localStorage.setItem(LKEY, ui.lang); } catch (e) {} closePop(); $("ask").style.display = "none"; render(); };
 $("lock").onclick = () => {
-  const t = L(), { year: y, month: m } = ui, mn = `${t.months[m - 1].toLowerCase()} ${y}`; closePop();
-  if (closedNow()) return ask(t.unlockQ(mn), () => mutate(() => openMonth(D, y, m)));
-  const n = problems().filter(p => p.ds).length;
-  ask(n ? t.lockQV(mn, n) : t.lockQ(mn), () => { cur = null; mutate(() => closeMonth(D, y, m)); });
+  const t = L(), { year: y, month: m } = ui, mn = `${t.months[m - 1].toLowerCase()} ${y}`, was = closedNow(), n = was ? 0 : problems().filter(p => p.ds).length; closePop();
+  const q = was ? t.unlockQ(mn) : n ? t.lockQV(mn, n) : t.lockQ(mn);
+  const run = key => {                   // с кодом проверяющего: заодно сверяются подписи закрытых месяцев; такое действие не отменяется
+    const warn = key ? tamperText(verifyLock(D, key)) : ""; if (!was) { cur = null; sel = null; }
+    mutate(() => { if (was) openMonth(D, y, m, key); else closeMonth(D, y, m, key); }, { noUndo: !!key, msg: warn });
+  };
+  if (D.lock) askCode(q, run); else ask(q, () => run(null));
 };
 $("undo").onclick = undo; $("fopen").onclick = fileOpen; $("fnew").onclick = fileNew; $("copy").onclick = backup; $("print").onclick = () => window.print();
 $("csv").onclick = () => { const rows = ui.view === "pay" ? payRows() : tabelRows(); download(`${ui.view === "pay" ? "emekhaqqi" : "tabel"}-${ui.year}-${pad(ui.month)}.csv`, "\ufeff" + rows.map(r => r.map(x => `"${String(x).replace(/"/g, '""')}"`).join(";")).join("\r\n"), "text/csv"); };

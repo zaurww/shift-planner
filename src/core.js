@@ -1,7 +1,7 @@
 "use strict";
 // Расчётное ядро: только чистые функции, без экрана и без хранения. Встраивается в программу сборкой и подключается тестами (Node).
 // Правила расчёта и их правовое основание — docs/calculation.md. Формат данных — docs/data-format.md.
-const VERSION = 2;
+const VERSION = 3;
 const pad = n => String(n).padStart(2, "0");
 const iso = (y, m, d) => `${y}-${pad(m)}-${pad(d)}`;
 const mdays = (y, m) => new Date(y, m, 0).getDate();
@@ -69,8 +69,18 @@ function monthStat(D, w, y, m) {         // закрытый месяц отда
   const f = D.frozen && D.frozen[mkey(y, m)];
   return f && f[w.id] ? f[w.id] : monthStatLive(D, w, y, m);
 }
-function closeMonth(D, y, m) { const f = {}; for (const w of D.staff) f[w.id] = monthStatLive(D, w, y, m); D.frozen[mkey(y, m)] = f; }
-function openMonth(D, y, m) { delete D.frozen[mkey(y, m)]; }
+function closeMonth(D, y, m, key) {      // если задан код проверяющего — только с ключом этого кода; возвращает, выполнено ли
+  if (!keyOk(D, key)) return false;
+  const f = {}, mk = mkey(y, m); for (const w of D.staff) f[w.id] = monthStatLive(D, w, y, m); D.frozen[mk] = f;
+  if (D.lock) { D.lock.months[mk] = monthSig(D, key, mk); D.lock.all = listSig(D, key); }
+  return true;
+}
+function openMonth(D, y, m, key) {
+  if (!keyOk(D, key)) return false;
+  delete D.frozen[mkey(y, m)];
+  if (D.lock) { delete D.lock.months[mkey(y, m)]; D.lock.all = listSig(D, key); }
+  return true;
+}
 function periodMonths(D, m) { const p = Number(D.period) || 3, first = Math.floor((m - 1) / p) * p + 1; return Array.from({ length: p }, (_, i) => first + i); }
 function periodStat(D, w, y, m) {        // учётный период, в который входит месяц m
   let hours = 0, norm = 0, holOver = 0;
@@ -82,6 +92,91 @@ function overtime(D, w, y, m) {          // сверхурочные к опла
   if (!settle) return null;
   const p = periodStat(D, w, y, m), over = Math.max(0, -p.rest);
   return { over: r2(over), holOver: p.holOver, pay: r2(Math.max(0, over - p.holOver)) };
+}
+
+// ---------- быстрый ввод (возвращают список постановок {id, ds, cell}; сами данные не меняют) ----------
+function planOf(D, c) {                  // новая постановка по образцу ячейки: null — выходной, undefined — такой смены в справочнике уже нет
+  if (!c || !c.c) return null;           // время берётся из справочника на сегодня: копия — это новая постановка, а не перенос старого времени
+  const sh = D.shifts.find(x => String(x.code) === c.c && isTime(x.start) && isTime(x.end)); return sh ? makeCell(sh) : undefined;
+}
+function repeatDays(D, ids, from, to) {  // дни from…to повторяются по кругу до конца месяца; отсутствия и дни с фактическим временем не трогаются
+  const list = [], [y, m] = from.split("-").map(Number), d1 = +from.slice(8), k = +to.slice(8) - d1 + 1; let lost = 0;
+  for (const id of ids) for (let d = d1 + k; d <= mdays(y, m); d++) {
+    const ds = iso(y, m, d), old = cellOf(D, id, ds); if (old && (old.a || old.s || old.e)) continue;
+    const cell = planOf(D, cellOf(D, id, iso(y, m, d1 + (d - d1) % k)));
+    if (cell === undefined) lost++; else if (cell || old) list.push({ id, ds, cell });
+  }
+  return { list, lost };
+}
+function copyMonth(D, y, m) {            // смены прошлого месяца по дням недели (день минус 4 недели, для 29–31 числа — минус 5); только в пустые ячейки
+  const list = [], first = iso(y, m, 1); let lost = 0;
+  if (isClosed(D, y, m)) return { list, lost };
+  for (const w of D.staff) for (let d = 1; d <= mdays(y, m); d++) {
+    const ds = iso(y, m, d); if (!inStaff(w, ds) || cellOf(D, w.id, ds)) continue;
+    let src = addDays(ds, -28); if (src >= first) src = addDays(src, -7);
+    const cell = planOf(D, cellOf(D, w.id, src));
+    if (cell === undefined) lost++; else if (cell) list.push({ id: w.id, ds, cell });
+  }
+  return { list, lost };
+}
+
+// ---------- код проверяющего и контрольная подпись закрытых месяцев ----------
+// D.lock = { salt, check, months: { "ГГГГ-ММ": подпись }, all: подпись списка закрытых месяцев }. Сам код нигде не хранится.
+const SHA_H = [], SHA_K = [];
+for (let n = 2; SHA_K.length < 64; n++) { let p = true; for (let i = 2; i * i <= n; i++) if (n % i === 0) p = false; if (!p) continue; if (SHA_H.length < 8) SHA_H.push((Math.sqrt(n) % 1) * 4294967296 >>> 0); SHA_K.push((Math.cbrt(n) % 1) * 4294967296 >>> 0); }
+const utf8 = s => Array.from(new TextEncoder().encode(String(s)));
+const unhex = h => h.match(/../g).map(x => parseInt(x, 16));
+function sha256(data) {                  // строка (UTF-8) или массив байтов → 64 шестнадцатеричных знака
+  const b = typeof data === "string" ? utf8(data) : data.slice(), bits = b.length * 8, rot = (x, k) => (x >>> k) | (x << (32 - k));
+  b.push(128); while (b.length % 64 !== 56) b.push(0);
+  for (let i = 7; i >= 0; i--) b.push(Math.floor(bits / Math.pow(2, i * 8)) % 256);
+  const H = SHA_H.slice(), w = new Array(64);
+  for (let o = 0; o < b.length; o += 64) {
+    for (let i = 0; i < 16; i++) w[i] = (b[o + 4 * i] << 24 | b[o + 4 * i + 1] << 16 | b[o + 4 * i + 2] << 8 | b[o + 4 * i + 3]) >>> 0;
+    for (let i = 16; i < 64; i++) { const x = w[i - 15], z = w[i - 2]; w[i] = (w[i - 16] + (rot(x, 7) ^ rot(x, 18) ^ (x >>> 3)) + w[i - 7] + (rot(z, 17) ^ rot(z, 19) ^ (z >>> 10))) >>> 0; }
+    let [a, bb, c, d, e, f, g, h] = H;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (h + (rot(e, 6) ^ rot(e, 11) ^ rot(e, 25)) + ((e & f) ^ (~e & g)) + SHA_K[i] + w[i]) >>> 0, t2 = ((rot(a, 2) ^ rot(a, 13) ^ rot(a, 22)) + ((a & bb) ^ (a & c) ^ (bb & c))) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = bb; bb = a; a = (t1 + t2) >>> 0;
+    }
+    [a, bb, c, d, e, f, g, h].forEach((v, i) => { H[i] = (H[i] + v) >>> 0; });
+  }
+  return H.map(v => v.toString(16).padStart(8, "0")).join("");
+}
+function hmac(key, msg) {                // HMAC-SHA-256, ключ и сообщение — строки
+  let k = utf8(key); if (k.length > 64) k = unhex(sha256(k)); while (k.length < 64) k.push(0);
+  return sha256(k.map(x => x ^ 0x5c).concat(unhex(sha256(k.map(x => x ^ 0x36).concat(utf8(msg))))));
+}
+const checkCode = v => { const n = String(v == null ? "" : v).trim().length; return n >= 4 && n <= 32 ? null : "code"; };
+function lockKey(code, salt) { let h = sha256(salt + "|" + String(code).trim()); for (let i = 0; i < 5000; i++) h = sha256(h + salt); return h; }
+const keyCheck = key => sha256("check|" + key);
+const keyOk = (D, key) => !D.lock || (typeof key === "string" && keyCheck(key) === D.lock.check);
+function codeKey(D, code) { if (!D.lock) return null; const key = lockKey(code, D.lock.salt); return keyOk(D, key) ? key : null; }   // ключ по коду; null — код неверный
+const canon = x => Array.isArray(x) ? x.map(canon) : x && typeof x === "object" ? Object.keys(x).sort().map(k => [k, canon(x[k])]) : x;
+function monthSig(D, key, mk) {          // подпись закрытого месяца: все его ячейки и зафиксированные итоги
+  const cells = Object.keys(D.cells).filter(k => k.split("|")[1].slice(0, 7) === mk).sort().map(k => [k, D.cells[k]]);
+  return hmac(key, JSON.stringify(canon([mk, cells, D.frozen[mk] || null])));
+}
+const listSig = (D, key) => hmac(key, "all|" + Object.keys(D.lock.months).sort().join(","));
+function verifyLock(D, key) {            // что изменено в обход программы: [{mk, kind: "changed" | "unsigned" | "opened"}], {mk: null, kind: "list"}
+  const out = [], lk = D.lock;
+  for (const mk of [...new Set(Object.keys(D.frozen).concat(Object.keys(lk.months)))].sort()) {
+    if (!D.frozen[mk]) out.push({ mk, kind: "opened" }); else if (!lk.months[mk]) out.push({ mk, kind: "unsigned" }); else if (lk.months[mk] !== monthSig(D, key, mk)) out.push({ mk, kind: "changed" });
+  }
+  if (lk.all !== listSig(D, key)) out.push({ mk: null, kind: "list" });
+  return out;
+}
+function setLock(D, code, salt, skip) {  // задать или сменить код: закрытые месяцы подписываются, кроме перечисленных в skip (изменённых в обход программы)
+  const key = lockKey(code, salt); D.lock = { salt: String(salt), check: keyCheck(key), months: {}, all: "" };
+  for (const mk of Object.keys(D.frozen)) if (!(skip || []).includes(mk)) D.lock.months[mk] = monthSig(D, key, mk);
+  D.lock.all = listSig(D, key); return key;
+}
+function keepLocked(cur, next) {         // возврат к прежнему состоянию (копия дня) не трогает код и закрытые им месяцы: они берутся из текущих данных
+  if (!cur.lock) { next.lock = null; return next; }
+  const keep = JSON.parse(JSON.stringify({ cells: cur.cells, frozen: cur.frozen, lock: cur.lock })), inM = k => !!keep.frozen[k.split("|")[1].slice(0, 7)];
+  for (const k of Object.keys(next.cells)) if (inM(k)) delete next.cells[k];
+  for (const k of Object.keys(keep.cells)) if (inM(k)) next.cells[k] = keep.cells[k];
+  next.frozen = keep.frozen; next.lock = keep.lock; return next;
 }
 
 // ---------- проверки ввода (возвращают код ошибки или null) ----------
@@ -136,7 +231,7 @@ function parseDm(text, year) {           // «1.01, 20.01» → {list: ["01-01",
 const workerHasData = (D, id) => Object.keys(D.cells).some(k => k.startsWith(id + "|")) || Object.values(D.frozen || {}).some(f => f[id]);
 
 // ---------- загрузка: приведение к текущей версии и проверка целостности ----------
-function emptyData() { return { v: VERSION, org: "", period: 3, minRest: 12, maxDay: 12, outlets: [], shifts: [], staff: [], cells: {}, cal: {}, frozen: {} }; }
+function emptyData() { return { v: VERSION, org: "", period: 3, minRest: 12, maxDay: 12, outlets: [], shifts: [], staff: [], cells: {}, cal: {}, frozen: {}, lock: null }; }
 function migrate(raw) {                  // принимает содержимое файла данных любой версии; null — это не файл программы
   let D = raw && typeof raw === "object" ? (raw.D && typeof raw.D === "object" ? raw.D : raw) : null;
   if (!D || typeof D.cells !== "object" || !Array.isArray(D.staff) || !Array.isArray(D.shifts)) return null;
@@ -152,6 +247,7 @@ function migrate(raw) {                  // принимает содержим�
     }
     D.cells = cells;
   }
+  // версия 2 → 3: добавлен код проверяющего (lock); в старых файлах его нет — подставляется «не задан» ниже, остальное без изменений
   const base = emptyData();
   for (const k of Object.keys(base)) if (D[k] == null) D[k] = base[k];
   D.outlets = D.outlets.map(o => ({ name: String(o.name), min: Number(o.min) || 0 }));
@@ -177,7 +273,9 @@ function validate(D) {                   // список нарушений це
   }
   for (const [y, c] of Object.entries(D.cal)) if (!/^\d{4}$/.test(y) || !c || !["hol", "mourn", "off"].every(f => Array.isArray(c[f]) && c[f].every(x => isDate(`${y}-${x}`)))) e.push("calendar " + y);
   for (const [k, f] of Object.entries(D.frozen)) if (!/^\d{4}-\d{2}$/.test(k) || !f || typeof f !== "object") e.push("frozen " + k);
+  const hex = s => typeof s === "string" && /^[0-9a-f]{64}$/.test(s), lk = D.lock;
+  if (lk != null && !(typeof lk === "object" && typeof lk.salt === "string" && hex(lk.check) && hex(lk.all) && lk.months && typeof lk.months === "object" && Object.entries(lk.months).every(([k, v]) => /^\d{4}-\d{2}$/.test(k) && hex(v)))) e.push("lock");
   return e;
 }
 
-if (typeof module !== "undefined") module.exports = { VERSION, ABS, PERIODS, pad, iso, mdays, r2, hm, fmtT, isTime, isDate, addDays, dayType, isHoliday, calNorm, yearNorm, makeCell, work, cellOf, workOf, inStaff, nightOf, restBefore, violations, mkey, isClosed, monthStatLive, monthStat, closeMonth, openMonth, periodMonths, periodStat, overtime, normName, checkGeneral, checkShift, checkOutlet, checkWorker, parseDm, workerHasData, emptyData, migrate, validate };
+if (typeof module !== "undefined") module.exports = { planOf, repeatDays, copyMonth, sha256, hmac, checkCode, lockKey, codeKey, monthSig, verifyLock, setLock, keepLocked, VERSION, ABS, PERIODS, pad, iso, mdays, r2, hm, fmtT, isTime, isDate, addDays, dayType, isHoliday, calNorm, yearNorm, makeCell, work, cellOf, workOf, inStaff, nightOf, restBefore, violations, mkey, isClosed, monthStatLive, monthStat, closeMonth, openMonth, periodMonths, periodStat, overtime, normName, checkGeneral, checkShift, checkOutlet, checkWorker, parseDm, workerHasData, emptyData, migrate, validate };

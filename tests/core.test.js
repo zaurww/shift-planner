@@ -93,9 +93,89 @@ test("проверки ввода: дубликаты, пустые значен
 test("файл данных: перевод с версии 1 и отказ от испорченного", () => {
   const v1 = { app: "old-shift-app", D: { org: "X", period: 3, minRest: 12, maxDay: 12, outlets: [{ name: "A", min: 0 }], shifts: [{ code: "1", start: "07:00", end: "15:30", brk: 30 }],
     staff: [{ id: 6, name: "W", pos: "", outlet: "A" }], cells: { "6|2026-10-01": { c: "1" }, "6|2026-10-02": { c: "M" }, "6|2026-10-03": { c: "1", e: "17:00" }, "6|2026-10-04": { c: "zz" } }, cal: {} } };
-  const D = c.migrate(v1); assert.strictEqual(D.v, 2); assert.deepStrictEqual(c.validate(D), []);
+  const D = c.migrate(v1); assert.strictEqual(D.v, 3); assert.deepStrictEqual(c.validate(D), []);
   assert.deepStrictEqual(D.cells["6|2026-10-01"], { c: "1", ps: "07:00", pe: "15:30", b: 30 }); assert.deepStrictEqual(D.cells["6|2026-10-02"], { a: "M" }); assert.strictEqual(D.cells["6|2026-10-03"].e, "17:00"); assert.ok(!D.cells["6|2026-10-04"]);
   assert.strictEqual(c.migrate({ hello: 1 }), null); assert.strictEqual(c.migrate(null), null); assert.strictEqual(c.migrate(Object.assign(c.emptyData(), { v: 99 })), null);
   const bad = c.migrate(v1); bad.cells["99|2026-10-01"] = { a: "M" }; bad.cells["6|2026-13-01"] = { a: "M" }; bad.cells["6|2026-10-09"] = { c: "1", ps: "7", pe: "15:30" }; bad.staff.push(Object.assign({}, bad.staff[0]));
   assert.strictEqual(c.validate(bad).length, 4);
+});
+test("быстрый ввод: повтор дней до конца месяца", () => {
+  const D = base(); put(D, 1, "2026-12-01", "1"); put(D, 1, "2026-12-02", "2");                                    // образец: 1, 2, выходной
+  put(D, 1, "2026-12-06", "7"); D.cells["1|2026-12-07"] = { a: "M" }; put(D, 1, "2026-12-08", "7", { e: "23:45" });
+  D.shifts[0].start = "06:00";                                                                                     // время берётся из справочника на сегодня
+  const r = c.repeatDays(D, [1], "2026-12-01", "2026-12-03"), at = ds => r.list.find(x => x.ds === ds);
+  assert.strictEqual(r.lost, 0); assert.ok(!at("2026-12-03")); assert.strictEqual(at("2026-12-04").cell.ps, "06:00"); assert.strictEqual(at("2026-12-05").cell.c, "2");
+  assert.strictEqual(at("2026-12-06").cell, null);                                                                 // выходной по образцу снимает стоявшую смену
+  assert.ok(!at("2026-12-07") && !at("2026-12-08"));                                                               // отпуск и фактическое время не трогаются
+  assert.ok(!at("2026-12-09")); assert.strictEqual(at("2026-12-31").cell.c, "1"); assert.ok(r.list.every(x => x.ds > "2026-12-03" && x.ds <= "2026-12-31"));
+  assert.deepStrictEqual(Object.keys(at("2026-12-04").cell).sort(), ["b", "c", "pe", "ps"]);
+  D.shifts.splice(1, 1); const r2 = c.repeatDays(D, [1], "2026-12-01", "2026-12-03");                             // смены «2» больше нет в справочнике
+  assert.strictEqual(r2.lost, 8); assert.ok(!r2.list.some(x => x.ds === "2026-12-05"));
+});
+test("быстрый ввод: копия прошлого месяца по дням недели, только в пустые ячейки", () => {
+  const D = base(), w = D.staff[0]; D.staff.push({ id: 2, name: "B", pos: "", outlet: "A", hire: "2026-12-10", leave: "", rate: 1, week: 40, minor: false });
+  for (let d = 1; d <= 30; d++) { const wd = new Date(2026, 10, d).getDay(); if (wd === 1 || wd === 3) { put(D, 1, c.iso(2026, 11, d), "1", { e: "18:00" }); put(D, 2, c.iso(2026, 11, d), "2"); } }
+  D.cells["1|2026-11-24"] = { a: "X" };                                                                             // вторник: больничный не копируется
+  put(D, 1, "2026-12-02", "7");                                                                                     // среда уже занята
+  const r = c.copyMonth(D, 2026, 12), mine = r.list.filter(x => x.id === 1), wdOf = ds => new Date(2026, 11, +ds.slice(8)).getDay();
+  assert.ok(mine.every(x => [1, 3].includes(wdOf(x.ds)) && x.cell.c === "1" && !x.cell.e));
+  assert.deepStrictEqual(mine.map(x => +x.ds.slice(8)), [7, 9, 14, 16, 21, 23, 28, 30]);                            // включая 30-е (минус 5 недель); 2-е занято
+  assert.ok(r.list.filter(x => x.id === 2).every(x => x.ds >= "2026-12-10") && r.list.some(x => x.id === 2));       // до приёма не ставится
+  for (const x of r.list) D.cells[x.id + "|" + x.ds] = x.cell;
+  assert.strictEqual(c.copyMonth(D, 2026, 12).list.length, 0);                                                      // повторная копия ничего не меняет
+  for (const k of Object.keys(D.cells)) if (k.includes("|2026-12")) delete D.cells[k];
+  D.shifts.shift(); const r3 = c.copyMonth(D, 2026, 12); assert.strictEqual(r3.lost, 9); assert.ok(r3.list.every(x => x.id === 2));
+  c.closeMonth(D, 2026, 12); assert.strictEqual(c.copyMonth(D, 2026, 12).list.length, 0);
+  void w;
+});
+test("подпись: SHA-256 и HMAC совпадают с эталоном", () => {
+  const crypto = require("crypto");
+  for (const s of ["", "abc", "Əliyev Maqsud — график", "x".repeat(55), "x".repeat(56), "x".repeat(64), "я".repeat(1000)]) {
+    assert.strictEqual(c.sha256(s), crypto.createHash("sha256").update(s, "utf8").digest("hex"));
+    for (const k of ["k", "0".repeat(64), "длинный ключ ".repeat(10)]) assert.strictEqual(c.hmac(k, s), crypto.createHmac("sha256", k).update(s, "utf8").digest("hex"));
+  }
+});
+test("код проверяющего: закрытие и открытие только с кодом, подпись ловит изменения в обход программы", () => {
+  const D = base(); put(D, 1, "2026-10-05", "1"); put(D, 1, "2026-11-09", "1"); put(D, 1, "2026-12-01", "1");
+  assert.strictEqual(c.checkCode("123"), "code"); assert.strictEqual(c.checkCode("   12   "), "code"); assert.strictEqual(c.checkCode("x".repeat(33)), "code"); assert.strictEqual(c.checkCode("1234"), null);
+  assert.strictEqual(c.closeMonth(D, 2026, 10), true);                                                              // кода нет — как раньше
+  const key = c.setLock(D, " sirr-2026 ", "a1b2c3d4e5f60718"); assert.deepStrictEqual(c.validate(D), []);
+  assert.ok(!JSON.stringify(D).includes("sirr")); assert.deepStrictEqual(Object.keys(D.lock.months), ["2026-10"]);  // сам код не хранится; закрытый месяц подписан
+  assert.strictEqual(c.codeKey(D, "sirr-2026"), key); assert.strictEqual(c.codeKey(D, "sirr-2027"), null);
+  assert.strictEqual(c.closeMonth(D, 2026, 11), false); assert.strictEqual(c.closeMonth(D, 2026, 11, "0".repeat(64)), false); assert.ok(!c.isClosed(D, 2026, 11));
+  assert.strictEqual(c.openMonth(D, 2026, 10), false); assert.ok(c.isClosed(D, 2026, 10));
+  assert.strictEqual(c.closeMonth(D, 2026, 11, key), true); assert.deepStrictEqual(c.verifyLock(D, key), []);
+  const D2 = c.migrate(JSON.parse(JSON.stringify({ D }))); assert.deepStrictEqual(c.validate(D2), []); assert.deepStrictEqual(c.verifyLock(D2, key), []);   // запись в файл и чтение подпись не ломают
+  const kinds = fn => { const X = JSON.parse(JSON.stringify(D)); fn(X); return c.verifyLock(X, key).map(x => (x.mk || "") + ":" + x.kind).join(); };
+  assert.strictEqual(kinds(X => { X.cells["1|2026-11-09"].pe = "14:00"; }), "2026-11:changed");
+  assert.strictEqual(kinds(X => { X.cells["1|2026-11-10"] = { a: "M" }; }), "2026-11:changed");
+  assert.strictEqual(kinds(X => { delete X.cells["1|2026-10-05"]; }), "2026-10:changed");
+  assert.strictEqual(kinds(X => { X.frozen["2026-11"]["1"].hours = 1; }), "2026-11:changed");
+  assert.strictEqual(kinds(X => { delete X.frozen["2026-11"]; }), "2026-11:opened");
+  assert.strictEqual(kinds(X => { delete X.frozen["2026-11"]; delete X.lock.months["2026-11"]; }), ":list");
+  assert.strictEqual(kinds(X => { X.frozen["2026-12"] = X.frozen["2026-11"]; }), "2026-12:unsigned");
+  assert.strictEqual(kinds(X => { X.cells["1|2026-12-01"].pe = "14:00"; X.staff[0].rate = 0.5; }), "");            // открытый месяц и настройки подписью не охвачены
+  const T = JSON.parse(JSON.stringify(D)); T.cells["1|2026-11-09"].pe = "14:00";                                    // смена кода не узаконивает изменённый месяц
+  const k2 = c.setLock(T, "yeni-kod", "ffeeddccbbaa0099", c.verifyLock(T, key).filter(x => x.mk).map(x => x.mk));
+  assert.strictEqual(c.codeKey(T, "sirr-2026"), null); assert.strictEqual(c.verifyLock(T, k2).map(x => x.mk + ":" + x.kind).join(), "2026-11:unsigned");
+  assert.strictEqual(c.openMonth(D, 2026, 11, key), true); assert.ok(!D.lock.months["2026-11"]); assert.deepStrictEqual(c.verifyLock(D, key), []);
+  const bad = JSON.parse(JSON.stringify(D)); bad.lock.check = "zz"; assert.deepStrictEqual(c.validate(bad), ["lock"]);
+});
+test("код проверяющего: возврат копии дня не трогает месяцы, закрытые кодом", () => {
+  const D = base(); put(D, 1, "2026-11-09", "1"); put(D, 1, "2026-12-01", "1");
+  const old = JSON.parse(JSON.stringify(D)); old.cells["1|2026-11-10"] = c.makeCell(D.shifts[1]); old.cells["1|2026-12-02"] = c.makeCell(D.shifts[1]); old.org = "Прежнее";
+  const key = c.setLock(D, "sirr-2026", "a1b2c3d4e5f60718"); c.closeMonth(D, 2026, 11, key); put(D, 1, "2026-12-03", "1");
+  const n = c.keepLocked(D, JSON.parse(JSON.stringify(old)));
+  assert.deepStrictEqual(c.validate(n), []); assert.deepStrictEqual(c.verifyLock(n, key), []); assert.ok(c.isClosed(n, 2026, 11) && !n.cells["1|2026-11-10"]);
+  assert.strictEqual(n.org, "Прежнее"); assert.ok(n.cells["1|2026-12-02"] && !n.cells["1|2026-12-03"]);           // остальное вернулось
+  D.staff.push({ id: 5, name: "Yeni", pos: "", outlet: "A", hire: "", leave: "", rate: 1, week: 40, minor: false }); c.openMonth(D, 2026, 11, key); put(D, 5, "2026-11-11", "1"); c.closeMonth(D, 2026, 11, key);
+  assert.notDeepStrictEqual(c.validate(c.keepLocked(D, JSON.parse(JSON.stringify(old)))), []);                      // в копии нет работника закрытого месяца — экран откажет
+  const plain = base(); assert.strictEqual(c.keepLocked(plain, JSON.parse(JSON.stringify(D))).lock, null);
+});
+test("файл данных: перевод с версии 2 на 3", () => {
+  const D0 = base(); put(D0, 1, "2026-11-09", "1"); c.closeMonth(D0, 2026, 11); const v2 = JSON.parse(JSON.stringify(D0)); v2.v = 2; delete v2.lock;
+  const D = c.migrate({ app: "shift-planner", v: 2, D: v2 });
+  assert.strictEqual(D.v, 3); assert.strictEqual(D.lock, null); assert.deepStrictEqual(c.validate(D), []);
+  assert.deepStrictEqual(D.cells, v2.cells); assert.deepStrictEqual(D.frozen, v2.frozen); assert.deepStrictEqual(D.staff, v2.staff);
+  assert.strictEqual(c.openMonth(D, 2026, 11), true);
 });
