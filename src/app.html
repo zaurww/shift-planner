@@ -59,6 +59,7 @@
   td.day.bad { background:var(--bad); color:var(--badink); }
   td.day.out { background:repeating-linear-gradient(45deg,#f3f3f3,#f3f3f3 4px,#e4e4e4 4px,#e4e4e4 8px); cursor:default; }
   td.day.fact::after { content:""; position:absolute; right:3px; top:3px; width:6px; height:6px; border-radius:50%; background:var(--accent); }
+  td.day.old::before { content:""; position:absolute; left:3px; top:3px; width:6px; height:6px; border-radius:50%; background:#c77700; }
   td.day.hrs { font-weight:400; font-size:12px; }
   table.closed td.day { cursor:default; }
   td.sum, th.sum { padding:4px 8px; min-width:64px; font-variant-numeric:tabular-nums; }
@@ -151,7 +152,7 @@ const T = {
     pOver: (n, h, nr, x) => `<b>${n}</b>: uçot dövrü üzrə ${h} saat, norma ${nr} — ${x} saat artıqdır. Bu dövrdə növbələri azaldın.`,
     pLow: (o, k, mn) => `<b>${o}</b>: ${k} gündə işçi sayı minimumdan (${mn}) azdır — yuxarıdakı qırmızı rəqəmlərə baxın.`,
     noCal: y => `${y}-ci ilin istehsalat təqvimi daxil edilməyib: bayramlar nəzərə alınmır, normalar səhv ola bilər. «Sazlamalar» → «İstehsalat təqvimi».`,
-    lgBad: "pozuntu (səbəbi yuxarıda yazılıb)", lgWe: "istirahət günü", lgHol: "bayram günü", lgAbs: "məzuniyyət / xəstəlik", lgFact: "faktiki vaxt plandan fərqlidir", lgOut: "işçi ştatda deyil",
+    lgBad: "pozuntu (səbəbi yuxarıda yazılıb)", lgWe: "istirahət günü", lgHol: "bayram günü", lgAbs: "məzuniyyət / xəstəlik", lgFact: "faktiki vaxt plandan fərqlidir", lgOld: "növbənin vaxtı sonradan «Sazlamalar»da dəyişdirilib", tipFact: v => `faktiki: ${v}`, tipOld: v => `indi «Sazlamalar»da: ${v}`, tipGone: "belə növbə «Sazlamalar»da artıq yoxdur", lgOut: "işçi ştatda deyil",
     hint: "Xanaya klikləyin və növbəni seçin. Klaviatura: növbənin kodu — növbəni yazır və sağa keçir, Delete — istirahət günü, oxlar — hərəkət, Enter — seçim pəncərəsi, Ctrl+Z — geri al. Bir neçə xana: siçanın düyməsini basılı saxlayıb çəkin və ya Shift+oxlar — növbə hamısına birdən qoyulur. Siçanı «Dövrün qalığı» rəqəminin üzərinə gətirin — aylar üzrə norma və saatları görəcəksiniz.", restTip: (m, n, h) => `${m}: norma ${n}, saat ${h}`,
     pay: ["Ayın norması", "İşlənib", "Normaya nisbətən", "Gecə saatları", "Bayram saatları", "onlardan norma daxilində", "onlardan normadan artıq", "Dövrün norması", "Dövr üzrə saat", "Dövr normasından artıq", "İş vaxtından artıq iş (ödənilməli)", "İşə gəlməmə günləri"],
     payNote: "Aylıq vəzifə maaşı tam ödənilir. Bayram saatları: aylıq norma daxilində — maaşdan əlavə bir saatlıq maaş, normadan artıq — iki saatlıq maaş (ƏM 164.1). İş vaxtından artıq iş yalnız uçot dövrünün son ayında və ya işdən çıxma ayında hesablanır (ƏM 165.1); artıq ikiqat ödənilmiş bayram saatları ondan çıxılır — bu qayda əmək müqaviləsində yazılmalıdır.",
@@ -197,7 +198,7 @@ const T = {
     pOver: (n, h, nr, x) => `<b>${n}</b>: за учётный период ${h} ч, норма ${nr} — превышение ${x} ч. Снимите смены в этом периоде.`,
     pLow: (o, k, mn) => `<b>${o}</b>: в ${k} дн. людей меньше минимума (${mn}) — см. красные числа в строке точки.`,
     noCal: y => `Производственный календарь ${y} года не внесён: праздники не учитываются, нормы могут быть неверными. «Настройки» → «Производственный календарь».`,
-    lgBad: "нарушение (причина написана вверху)", lgWe: "выходной", lgHol: "праздник", lgAbs: "отпуск / больничный", lgFact: "фактическое время отличается от плана", lgOut: "работник не в штате",
+    lgBad: "нарушение (причина написана вверху)", lgWe: "выходной", lgHol: "праздник", lgAbs: "отпуск / больничный", lgFact: "фактическое время отличается от плана", lgOld: "время смены с тех пор изменено в «Настройках»", tipFact: v => `фактически: ${v}`, tipOld: v => `сейчас в «Настройках»: ${v}`, tipGone: "такой смены в «Настройках» уже нет", lgOut: "работник не в штате",
     hint: "Щёлкните по ячейке и выберите смену. С клавиатуры: код смены — ставит смену и переходит вправо, Delete — выходной, стрелки — переход, Enter — окно выбора, Ctrl+Z — отменить. Несколько ячеек: проведите мышью с нажатой кнопкой или Shift+стрелки — смена ставится во все сразу. Наведите мышь на число «Остаток периода» — увидите норму и часы по месяцам.", restTip: (m, n, h) => `${m}: норма ${n}, часы ${h}`,
     pay: ["Норма месяца", "Отработано", "К норме", "Ночные часы", "Праздничные часы", "из них в пределах нормы", "из них сверх нормы", "Норма периода", "Часов за период", "Превышение нормы периода", "Сверхурочные к оплате", "Дни неявки"],
     payNote: "Оклад за месяц выплачивается полностью. Праздничные часы: в пределах нормы месяца — оклад плюс одна часовая ставка, сверх нормы — плюс две (ст. 164.1 ТК). Сверхурочные считаются только в последнем месяце учётного периода или в месяце увольнения (ст. 165.1); праздничные часы, уже оплаченные вдвойне, из них вычитаются — это правило нужно записать в трудовом договоре.",
@@ -414,7 +415,7 @@ function render() {
   box.className = "card problems" + (pr.length ? "" : " none");
   box.innerHTML = pr.length ? `<h2>${t.probs(pr.length)}</h2><ul>${pr.map((p, i) => `<li data-i="${i}" class="${p.ds ? "go" : ""}">${p.html}</li>`).join("")}</ul>` : `<h2>${t.none}</h2>`;
   box.querySelectorAll("li.go").forEach(li => li.onclick = () => { const p = pr[+li.dataset.i]; cur = { id: p.id, ds: p.ds }; sel = null; ui.view = "plan"; render(); const el = document.querySelector("td.day.cur"); if (el) el.scrollIntoView({ block: "center", inline: "center" }); });
-  $("legend").innerHTML = `<span><i style="background:var(--bad)"></i>${t.lgBad}</span><span><i style="background:var(--we)"></i>${t.lgWe}</span><span><i style="background:var(--hol)"></i>${t.lgHol}</span><span><i style="background:var(--abs)"></i>${t.lgAbs}</span><span><i style="background:#ffe3bd"></i>${t.lgNo}</span><span><i style="background:var(--accent);border-radius:50%;width:8px;height:8px"></i>${t.lgFact}</span><span><i style="background:repeating-linear-gradient(45deg,#f3f3f3,#f3f3f3 3px,#d9d9d9 3px,#d9d9d9 6px)"></i>${t.lgOut}</span>`;
+  $("legend").innerHTML = `<span><i style="background:var(--bad)"></i>${t.lgBad}</span><span><i style="background:var(--we)"></i>${t.lgWe}</span><span><i style="background:var(--hol)"></i>${t.lgHol}</span><span><i style="background:var(--abs)"></i>${t.lgAbs}</span><span><i style="background:#ffe3bd"></i>${t.lgNo}</span><span><i style="background:var(--accent);border-radius:50%;width:8px;height:8px"></i>${t.lgFact}</span><span><i style="background:#c77700;border-radius:50%;width:8px;height:8px"></i>${t.lgOld}</span><span><i style="background:repeating-linear-gradient(45deg,#f3f3f3,#f3f3f3 3px,#d9d9d9 3px,#d9d9d9 6px)"></i>${t.lgOut}</span>`;
   $("hint").textContent = !D.staff.length ? "" : ui.view === "plan" ? t.hint : ui.view === "pay" ? t.payNote : ui.view === "bal" ? t.balHint : "";
   const body = $("body");
   if (ui.view === "set") { body.innerHTML = settingsHtml(); bindSettings(); return; }
@@ -422,7 +423,7 @@ function render() {
   if (!D.staff.length) { body.innerHTML = ""; return; }
   if (ui.view === "bal") { body.innerHTML = `<div id="balF" style="margin-bottom:10px"><input id="balQ" type="search" placeholder="${t.balQ}" value="${esc(ui.q || "")}"></div><div id="balT">${balTable()}</div>`; $("balQ").oninput = () => { ui.q = $("balQ").value; $("balT").innerHTML = balTable(); }; return; }   // при поиске перерисовывается только таблица: поле не теряет курсор
   if (ui.view === "pay") { body.innerHTML = `<div class="wrap"><table class="pay">${payRows().map((r, i) => i ? `<tr><td class="name">${esc(r[0])}<small>${esc(r[1])}</small></td>${r.slice(2).map(x => `<td>${x}</td>`).join("")}</tr>` : `<thead><tr><th class="name">${r[0]}</th>${r.slice(2).map(x => `<th>${x}</th>`).join("")}</tr></thead>`).join("")}</table></div>`; return; }
-  const nd = mdays(y, m), hrs = ui.view === "hours", rb = rangeBox();
+  const nd = mdays(y, m), hrs = ui.view === "hours", rb = rangeBox(), dir = new Map(D.shifts.map(s => [String(s.code), s]));
   let h = `<div class="wrap"><table class="${closed ? "closed" : ""}"><thead><tr><th class="name">${t.worker}</th>`;
   for (let d = 1; d <= nd; d++) h += `<th class="d ${dcls(iso(y, m, d))}">${d}<br>${t.wd[new Date(y, m - 1, d).getDay()]}</th>`;
   h += (hrs ? [t.daysW, t.hours, t.night, t.holH, t.norm] : [t.hours, t.norm, `${t.rest}<br>${periodLabel()}`]).map(x => `<th class="sum">${x}</th>`).join("") + "</tr></thead><tbody>";
@@ -435,13 +436,16 @@ function render() {
       h += `<tr><td class="name">${esc(w.name)}<small>${esc(w.pos)}</small></td>`;
       for (let d = 1; d <= nd; d++) {
         const ds = iso(y, m, d), c = cellOf(D, w.id, ds), wk = work(c);
-        let cls = "day " + dcls(ds), txt = "";
+        let cls = "day " + dcls(ds), txt = "", tip = "";
         if (!inStaff(w, ds)) cls = "day out";
         else if (c && c.a) { cls += c.a === "N" ? " abs noshow" : " abs"; txt = t.abs[c.a]; }
-        else if (wk) { txt = hrs ? num(wk.hours) : esc(c.c); if (hrs) cls += " hrs"; if (violations(D, w, ds).length) cls += " bad"; if (c.s || c.e) cls += " fact"; }
+        else if (wk) { txt = hrs ? num(wk.hours) : esc(c.c); if (hrs) cls += " hrs"; if (violations(D, w, ds).length) cls += " bad"; if (c.s || c.e) cls += " fact";
+          const sh = dir.get(c.c), old = !sh || sh.start !== c.ps || sh.end !== c.pe || (Number(sh.brk) || 0) !== (c.b || 0);   // время в ячейке — снимок на момент постановки; с тех пор смену в настройках могли изменить
+          tip = `${c.c} · ${c.ps}–${c.pe}` + (c.s || c.e ? "\n" + t.tipFact(`${c.s || c.ps}–${c.e || c.pe}`) : "") + (old ? "\n" + (sh ? t.tipOld(`${sh.start}–${sh.end}`) : t.tipGone) : "");
+          if (old && !hrs) cls += " old"; }
         if (cur && cur.id === w.id && cur.ds === ds) cls += " cur";
         if (inBox(rb, w.id, ds)) cls += " in";
-        h += `<td class="${cls}" data-id="${w.id}" data-ds="${ds}">${txt}</td>`;
+        h += `<td class="${cls}" data-id="${w.id}" data-ds="${ds}"${tip ? ` title="${esc(tip)}"` : ""}>${txt}</td>`;
       }
       const s = monthStat(D, w, y, m), p = periodStat(D, w, y, m);
       h += hrs ? [s.days, num(s.hours), num(s.night), num(s.hol), num(s.norm)].map(x => `<td class="sum">${x}</td>`).join("")

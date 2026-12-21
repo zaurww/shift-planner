@@ -44,6 +44,7 @@
     $("next").click(); ok("баланс: стрелки листают годы", ui.year === 2027 && ui.month === 12 && $("mname").textContent === "2027" && br().length === 2 && br()[0].cells[12].textContent === ""); $("prev").click();
     ui.view = "set"; render(); const h0 = monthStat(D, w, 2026, 12).hours;
     set("h.2.start", "10:00"); set("h.2.end", "12:00"); ok("изменение времени смены не трогает поставленные", monthStat(D, w, 2026, 12).hours === h0 && D.cells["1|2026-12-01"].ps === "15:00");
+    set("h.2.end", "23:00"); ui.view = "plan"; render(); ok("ячейка со старым временем смены отмечена, в подсказке оба времени", D.shifts[2].end === "23:00" && cell(1).classList.contains("old") && /15:00–23:30/.test(cell(1).title) && /сейчас в «Настройках»: 15:00–23:00/.test(cell(1).title) && !cell(3).classList.contains("old") && /фактически: 08:00–19:00/.test(cell(3).title) && /изменено в «Настройках»/.test($("legend").textContent)); ui.view = "set"; render();
     q('[data-del="h.2"]').click(); yes(); ok("удаление смены не трогает поставленные", D.shifts.length === 2 && monthStat(D, w, 2026, 12).hours === h0);
     set("w.0.leave", "2026-12-02"); ok("увольнение раньше поставленных смен отклонено", D.staff[0].leave === "" && /позже даты увольнения/.test($("notes").textContent));
     set("w.0.leave", "2026-12-20"); ok("увольнение: норма до 20.12", monthStat(D, D.staff[0], 2026, 12).norm === 104 && overtime(D, D.staff[0], 2026, 12) !== null);
