@@ -179,11 +179,30 @@ test("файл данных: перевод с версий 2 и 3", () => {
   assert.deepStrictEqual(D.cells, v2.cells); assert.deepStrictEqual(D.frozen, v2.frozen); assert.deepStrictEqual(D.staff, v2.staff);
   assert.strictEqual(c.openMonth(D, 2026, 11), true);
 });
-test("список работников из Excel: столбцы, номера по порядку, дубликаты", () => {
-  const D = base(), r = c.parseStaff(D, "№\tФИО\n1\tHəsənova   Aygün \tBarista\tлишнее\r\n2.\t ƏLİYEV maqsud\tKassir\n\n\t\nMəmmədov Rauf\n3)\thəsənova aygün\n");
-  assert.deepStrictEqual(r.list, [{ name: "№", pos: "ФИО" }, { name: "Həsənova Aygün", pos: "Barista" }, { name: "Məmmədov Rauf", pos: "" }]);
-  assert.deepStrictEqual(r.dup, ["ƏLİYEV maqsud", "həsənova aygün"]);
-  assert.deepStrictEqual(c.parseStaff(D, " \n\t\n12\n"), { list: [], dup: [] });
+test("вставка из Excel в таблицу работников: столбцы по порядку, новые строки, всё или ничего", () => {
+  const D = base(); D.outlets.push({ name: "Sahil", min: 0 }); put(D, 1, "2026-10-05", "1");
+  assert.strictEqual(c.parseDate("8.12.2026"), "2026-12-08"); assert.strictEqual(c.parseDate("08/12/2026"), "2026-12-08"); assert.strictEqual(c.parseDate("2026-12-8"), "2026-12-08"); assert.strictEqual(c.parseDate(" "), ""); assert.strictEqual(c.parseDate("31.02.2026"), null); assert.strictEqual(c.parseDate("8.12.26"), null); assert.strictEqual(c.parseDate("декабрь"), null);
+  const before = JSON.stringify(D);
+  let r = c.pasteStaff(D, 0, "name", "1\tƏliyev Maqsud\tBarista\t sahil \t01.09.2026\t\t0,5\t36\tbəli\r\n2\tHəsənova   Aygün\tKassir\r\n\r\n3\tMəmmədov Rauf\t\tA\t2026-12-01\t31.12.2026\t\t\txeyr\n");
+  assert.strictEqual(JSON.stringify(D), before);                                                                     // сами данные функция не меняет
+  assert.deepStrictEqual([r.rows, r.added], [3, 2]);
+  assert.deepStrictEqual(r.staff[0], { id: 1, name: "Əliyev Maqsud", pos: "Barista", outlet: "Sahil", hire: "2026-09-01", leave: "", rate: 0.5, week: 36, minor: true });
+  assert.deepStrictEqual(r.staff[1], { id: 2, name: "Həsənova Aygün", pos: "Kassir", outlet: "Sahil", hire: "", leave: "", rate: 1, week: 40, minor: false });   // точка не указана — как у строки выше
+  assert.deepStrictEqual(r.staff[2], { id: 3, name: "Məmmədov Rauf", pos: "", outlet: "A", hire: "2026-12-01", leave: "2026-12-31", rate: 1, week: 40, minor: false });
+  r = c.pasteStaff(D, 0, "pos", "Menecer\tSahil"); assert.deepStrictEqual([r.staff[0].name, r.staff[0].pos, r.staff[0].outlet, r.added], ["Əliyev Maqsud", "Menecer", "Sahil", 0]);
+  r = c.pasteStaff(D, 0, "hire", "05.10.2026\t30.11.2026"); assert.deepStrictEqual([r.staff[0].hire, r.staff[0].leave], ["2026-10-05", "2026-11-30"]);
+  const err = (i, f, text) => { const e = c.pasteStaff(D, i, f, text).err; return e && [e.row, e.field, e.code].join(); };
+  assert.strictEqual(err(0, "name", "Yeni\tX\tNamelum"), "1,outlet,pasteOutlet");
+  assert.strictEqual(err(0, "name", "Yeni\nyeni"), "2,name,dupWorker");
+  assert.strictEqual(err(0, "name", "Yeni\n\tBarista"), "2,name,empty");
+  assert.strictEqual(err(0, "hire", "06.10.2026"), "1,hire,cellsBefore");                                            // смена 5 октября уже стоит
+  assert.strictEqual(err(0, "hire", "1.13.2026"), "1,hire,date");
+  assert.strictEqual(err(0, "hire", "01.10.2026\t01.09.2026"), "1,leave,dates");
+  assert.strictEqual(err(0, "rate", "2"), "1,rate,rate"); assert.strictEqual(err(0, "week", "38"), "1,week,range"); assert.strictEqual(err(0, "minor", "может быть"), "1,minor,range");
+  assert.strictEqual(err(0, "pos", "a\nb"), "2,name,pasteName");                                                    // новая строка без ФИО
+  assert.strictEqual(err(0, "week", "40\tbəli\tlишнее"), "1,minor,pasteCols");
+  assert.deepStrictEqual(c.pasteStaff(D, 0, "name", " \n\t\n").rows, 0);
+  assert.strictEqual(JSON.stringify(D), before);
 });
 
 test("время, набранное руками: 24 часа, без AM/PM", () => {

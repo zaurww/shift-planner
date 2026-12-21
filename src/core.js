@@ -239,15 +239,36 @@ function parseDm(text, year) {           // «1.01, 20.01» → {list: ["01-01",
   }
   return { list: list.sort(), bad };
 }
-function parseStaff(D, text) {            // список, вставленный из Excel: строка — работник, столбцы «ФИО, должность»; столбец с номером по порядку пропускается
-  const list = [], dup = [], seen = new Set(D.staff.map(w => normName(w.name)));
-  for (const line of String(text).split(/\r?\n/)) {
-    const cells = line.split("\t").map(x => x.trim().replace(/\s+/g, " ")); while (cells.length && /^\d*[.)]?$/.test(cells[0])) cells.shift();
-    if (!cells.length) continue;
-    if (seen.has(normName(cells[0]))) { dup.push(cells[0]); continue; }                   // уже есть в списке или повторяется во вставленном
-    seen.add(normName(cells[0])); list.push({ name: cells[0], pos: cells[1] || "" });
+const STAFF_COLS = ["name", "pos", "outlet", "hire", "leave", "rate", "week", "minor"];   // столбцы таблицы работников по порядку
+function parseDate(v) {                  // дата из Excel: «8.12.2026», «08/12/2026», «2026-12-08» → «2026-12-08»; пусто → «»; неверная → null
+  const s = String(v == null ? "" : v).trim(); if (!s) return "";
+  let m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s), r = m ? iso(+m[1], +m[2], +m[3]) : null;
+  if (!m && (m = /^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})$/.exec(s))) r = iso(+m[3], +m[2], +m[1]);
+  return r && isDate(r) ? r : null;
+}
+function pasteStaff(D, i0, f0, text) {   // ячейки из Excel, вставленные в таблицу работников начиная со строки i0 и столбца f0 → {staff, rows, added} или {err: {row, field, value, code}}; всё или ничего
+  const c0 = STAFF_COLS.indexOf(f0); if (c0 < 0 || !D.staff[i0]) return { err: { row: i0 + 1, field: "name", value: "", code: "range" } };
+  let rows = String(text).replace(/\r/g, "").split("\n").map(l => l.split("\t").map(x => x.trim().replace(/\s+/g, " "))).filter(r => r.some(x => x));
+  if (c0 === 0 && rows.length && rows.every(r => r.length > 1 && /^\d+[.)]?$/.test(r[0]))) rows = rows.map(r => r.slice(1));   // слева скопирован столбец с номерами по порядку
+  const X = Object.assign({}, D, { staff: D.staff.map(w => Object.assign({}, w)) }), yes = ["1", "+", "bəli", "beli", "hə", "да", "yes", "true", "x", "✓"], no = ["0", "-", "xeyr", "yox", "нет", "no", "false"];
+  let added = 0, id = Math.max(0, ...X.staff.map(w => w.id));
+  for (let r = 0; r < rows.length; r++) {
+    const i = i0 + r, row = rows[r], bad = (field, value, code) => ({ err: { row: i + 1, field, value, code } });
+    if (row.length > STAFF_COLS.length - c0) return bad(STAFF_COLS[STAFF_COLS.length - 1], row[STAFF_COLS.length - c0], "pasteCols");
+    if (!X.staff[i]) { if (c0 > 0) return bad("name", "", "pasteName"); X.staff.push({ id: ++id, name: "", pos: "", outlet: X.staff[i - 1].outlet, hire: "", leave: "", rate: 1, week: 40, minor: false }); added++; }   // точка, если её нет во вставке, — как у строки выше
+    const w = X.staff[i];
+    for (let k = 0; k < row.length; k++) {
+      const f = STAFF_COLS[c0 + k], raw = row[k]; let v = raw;
+      if (f === "pos") { w.pos = raw; continue; }
+      if (f === "outlet") { if (!raw) continue; const o = X.outlets.find(o => normName(o.name) === normName(raw)); if (!o) return bad(f, raw, "pasteOutlet"); w.outlet = o.name; continue; }
+      if (f === "minor") { const s = raw.toLocaleLowerCase("az"); if (!s) continue; if (yes.includes(s)) w.minor = true; else if (no.includes(s)) w.minor = false; else return bad(f, raw, "range"); continue; }
+      if (f === "rate" || f === "week") { if (!raw) continue; v = Number(raw.replace(",", ".")); }
+      if (f === "hire" || f === "leave") { v = parseDate(raw); if (v === null) return bad(f, raw, "date"); if (f === "hire" && c0 + row.length > 4) w.leave = ""; }   // дата увольнения идёт следом в этой же строке
+      const err = checkWorker(X, i, f, v); if (err) return bad(f, raw, err);
+      w[f] = v;
+    }
   }
-  return { list, dup };
+  return { staff: X.staff, rows: rows.length, added };
 }
 const hasData = D => !!(D.staff.length || D.shifts.length || D.outlets.length || Object.keys(D.cells).length || Object.keys(D.frozen || {}).length || String(D.org || "").trim());   // в данных есть что терять
 function fromNewer(raw) {                // файл данных создан более новой программой, чем эта
@@ -305,4 +326,4 @@ function validate(D) {                   // список нарушений це
   return e;
 }
 
-if (typeof module !== "undefined") module.exports = { hasData, fromNewer, yearBalance, ABS_NORM, parseTime, parseStaff, planOf, repeatDays, copyMonth, sha256, hmac, checkCode, lockKey, codeKey, monthSig, verifyLock, setLock, keepLocked, VERSION, ABS, PERIODS, pad, iso, mdays, r2, hm, fmtT, isTime, isDate, addDays, dayType, isHoliday, calNorm, yearNorm, makeCell, work, cellOf, workOf, inStaff, nightOf, restBefore, violations, mkey, isClosed, monthStatLive, monthStat, closeMonth, openMonth, periodMonths, periodStat, overtime, normName, checkGeneral, checkShift, checkOutlet, checkWorker, parseDm, workerHasData, emptyData, migrate, validate };
+if (typeof module !== "undefined") module.exports = { hasData, fromNewer, yearBalance, ABS_NORM, parseTime, parseDate, pasteStaff, STAFF_COLS, planOf, repeatDays, copyMonth, sha256, hmac, checkCode, lockKey, codeKey, monthSig, verifyLock, setLock, keepLocked, VERSION, ABS, PERIODS, pad, iso, mdays, r2, hm, fmtT, isTime, isDate, addDays, dayType, isHoliday, calNorm, yearNorm, makeCell, work, cellOf, workOf, inStaff, nightOf, restBefore, violations, mkey, isClosed, monthStatLive, monthStat, closeMonth, openMonth, periodMonths, periodStat, overtime, normName, checkGeneral, checkShift, checkOutlet, checkWorker, parseDm, workerHasData, emptyData, migrate, validate };

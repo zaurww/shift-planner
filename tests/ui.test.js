@@ -97,13 +97,19 @@
     lk("kod-1", "kod-22", "kod-22", "set"); ok("смена кода: старый не подходит, подпись действует", codeKey(D, "kod-1") === null && verifyLock(D, codeKey(D, "kod-22")).length === 0);
     lockBy("kod-22"); ok("месяц открыт кодом, подпись снята", !isClosed(D, 2026, 12) && !D.lock.months["2026-12"]);
     lk("kod-22", "", "", "del"); ok("код убран", D.lock === null && note(/Код убран/));
-    ui.view = "set"; render(); $("pasteW").value = "1\tHəsənova Aygün\tBarista\r\n2\təliyev  maqsud\tKassir\r\n\r\nMəmmədov Rauf"; $("pasteO").value = D.outlets[1].name; $("pasteB").click();
-    ok("список из Excel: работники добавлены, дубликат пропущен и назван", D.staff.length === 3 && D.staff[1].name === "Həsənova Aygün" && D.staff[1].pos === "Barista" && D.staff[1].outlet === D.outlets[1].name && D.staff[2].id === 3 && note(/Добавлено работников: 2/) && note(/уже есть в списке: əliyev maqsud/));
+    const pasteEv = (k, text) => { const dt = new DataTransfer(); dt.setData("text", text); q(`[data-k="${k}"]`).dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true })); };
+    ui.view = "set"; render(); ok("отдельного поля для списка больше нет", !$("pasteW")); q('[data-add="w"]').click(); const u1 = undoStack.length;
+    pasteEv("w.1.name", "Həsənova  Aygün\tBarista\t " + D.outlets[1].name + "\t08.12.2026\t\t0,5\t36\tbəli\r\nMəmmədov Rauf\tKassir\r\n");
+    ok("ячейки из Excel вставляются прямо в таблицу работников: все столбцы, новые строки добавляются", D.staff.length === 3 && D.staff[1].name === "Həsənova Aygün" && D.staff[1].pos === "Barista" && D.staff[1].outlet === D.outlets[1].name && D.staff[1].hire === "2026-12-08" && D.staff[1].rate === 0.5 && D.staff[1].week === 36 && D.staff[1].minor === true && D.staff[2].name === "Məmmədov Rauf" && D.staff[2].pos === "Kassir" && D.staff[2].id === 3 && undoStack.length === u1 + 1 && note(/Вставлено строк: 2, из них новых работников: 1/));
     window.scrollTo(0, 99999); q('[data-del="w.2"]').click(); const ar = $("ask").getBoundingClientRect(), hr = q("header").getBoundingClientRect();
     ok("вопрос об удалении виден и при прокрученном вниз списке", window.scrollY > 0 && ar.height > 0 && ar.top >= hr.bottom - 1 && ar.bottom <= window.innerHeight);
     yes(); ok("вставленный работник удаляется кнопкой «Удалить»", D.staff.length === 2); $("undo").click();
-    $("undo").click(); ok("вставка списка отменяется одним шагом", D.staff.length === 1);
-    $("pasteW").value = " \n"; $("pasteB").click(); ok("пустой список отклонён", D.staff.length === 1 && note(/Список пуст/));
+    $("undo").click(); ok("вставка из Excel отменяется одним шагом", D.staff.length === 2 && D.staff[1].pos === "");
+    const st0 = JSON.stringify(D.staff); pasteEv("w.1.name", "Yeni İşçi\tBarista\tНет такой точки\r\nƏliyev  maqsud\tX");
+    ok("вставка с неизвестной точкой отклонена целиком, фраза называет строку и столбец", JSON.stringify(D.staff) === st0 && note(/Ничего не вставлено\. Строка 2, «Точка», «Нет такой точки»/));
+    pasteEv("w.1.name", "Yeni İşçi\tBarista\r\nƏliyev  maqsud\tX"); ok("вставка с повтором имени отклонена целиком", JSON.stringify(D.staff) === st0 && note(/Строка 3, «ФИО».*уже есть в списке/));
+    pasteEv("w.1.hire", "32.12.2026"); ok("неверная дата при вставке отклонена", JSON.stringify(D.staff) === st0 && note(/Дата неверная/));
+    $("undo").click();
     for (let i = 0; i < 40 && !(await idb("readonly", st => st.getAllKeys()) || []).length; i++) await new Promise(r => setTimeout(r, 50)); snaps = []; await loadSnaps(); ok("копия дня создана", snaps.length === 1);
     { ui.view = "bal"; ui.year = 2026; render(); const b = yearBalance(D, D.staff[0], 2026), row = balRows()[1], last = document.querySelector("#balT tbody tr:not(.group) td:last-child");
       ok("баланс: столбец «Осталось от нормы года» — норма года минус отработанное", /Осталось от нормы года/.test($("balT").textContent) && b.left === r2(b.yearNorm - b.hours) && b.left > 0 && last.textContent === num(b.left) && row[row.length - 1] === num(b.left) && balRows()[0].length === row.length); ui.view = "plan"; render(); }
