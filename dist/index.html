@@ -9,7 +9,7 @@
   * { box-sizing:border-box; }
   body { margin:0; font:14px/1.35 "Segoe UI", Arial, sans-serif; color:var(--ink); background:#f6f7f9; }
   header { background:#fff; border-bottom:1px solid var(--line); padding:8px 16px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; position:sticky; top:0; z-index:30; }
-  header h1 { font-size:17px; margin:0 10px 0 0; }
+  header h1 { font-size:17px; margin:0; } #ver { font-size:12px; color:var(--muted); margin-right:10px; white-space:nowrap; }
   button { font:inherit; padding:6px 12px; border:1px solid var(--line); background:#fff; border-radius:6px; cursor:pointer; }
   button:hover { background:#f0f3f8; }
   button.on, button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
@@ -22,7 +22,7 @@
   #fstat.ok { color:var(--ok); font-weight:600; }
   #fstat.warn { color:var(--badink); font-weight:600; }
   #err { display:none; background:#a30000; color:#fff; padding:8px 16px; font-size:13px; }
-  #ask { display:none; background:#fff6d6; border-bottom:1px solid #e2c761; padding:8px 16px; position:sticky; top:0; z-index:29; }
+  #ask { display:none; background:#fff6d6; border-bottom:1px solid #e2c761; padding:8px 16px; position:sticky; top:var(--hh, 0px); z-index:29; }
   #ask button { margin-left:8px; }
   main { padding:12px 16px 60px; }
   .card { background:#fff; border:1px solid var(--line); border-radius:8px; padding:10px 14px; margin-bottom:12px; }
@@ -31,7 +31,7 @@
   #tools { margin:0 0 10px; } #tools:empty { display:none; }
   #ask input { font:inherit; padding:2px 6px; width:130px; } #askE { color:var(--badink); margin-left:8px; }
   .card.msg.ok { background:#eef8f0; border-color:#9bd0a8; color:var(--ok); }
-  .card.msg { background:#fff1f1; border-color:#e7a1a1; color:var(--badink); font-weight:600; position:sticky; top:52px; z-index:20; }
+  .card.msg { background:#fff1f1; border-color:#e7a1a1; color:var(--badink); font-weight:600; position:sticky; top:var(--hh, 52px); z-index:20; }
   .problems.none h2 { color:var(--ok); margin:0; }
   .problems ul { margin:0; padding-left:18px; max-height:150px; overflow:auto; }
   .problems li { margin:3px 0; }
@@ -54,6 +54,7 @@
   td.day:hover, td.day.cur { outline:2px solid var(--accent); outline-offset:-2px; }
   .we { background:var(--we); } .hol { background:var(--hol); }
   td.day.abs { background:var(--abs); color:#1d4a8f; font-size:12px; }
+  td.day.noshow { background:#ffe3bd; color:#8a4b00; }
   td.day.bad { background:var(--bad); color:var(--badink); }
   td.day.out { background:repeating-linear-gradient(45deg,#f3f3f3,#f3f3f3 4px,#e4e4e4 4px,#e4e4e4 8px); cursor:default; }
   td.day.fact::after { content:""; position:absolute; right:3px; top:3px; width:6px; height:6px; border-radius:50%; background:var(--accent); }
@@ -68,11 +69,13 @@
   #pop button.sel { border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); }
   #pop .opts button.warn { background:#fff1f1; border-color:#e7a1a1; }
   #pop .opts button.warn em { color:var(--badink); font-style:normal; font-size:12px; text-align:right; }
-  #pop .row { display:flex; gap:6px; margin-top:6px; } #pop .row button { flex:1; }
+  #pop .row { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; } #pop .row button { flex:1; white-space:nowrap; }
   #pop .fact { margin-top:10px; padding-top:8px; border-top:1px solid var(--line); font-size:12.5px; color:var(--muted); }
-  #pop .fact input { font:inherit; padding:3px 5px; width:96px; }
+  #pop .fact input { font:inherit; padding:3px 5px; width:64px; text-align:center; } #fx { color:var(--badink); font-weight:600; margin-top:4px; }
   .hint { color:var(--muted); font-size:12.5px; margin-top:8px; }
   table.pay td, table.pay th { padding:5px 10px; }
+  td.bal { padding:4px 8px; min-width:62px; font-weight:600; font-variant-numeric:tabular-nums; } td.bal small { display:block; font-weight:400; font-size:11.5px; color:var(--muted); } td.bal small.plus { color:var(--badink); } td.bal.tot { background:#f7f8fa; }
+  #balF input { font:inherit; padding:5px 8px; width:280px; max-width:100%; }
   .set h2 { font-size:15px; margin:0 0 4px; } .set p { margin:0 0 8px; color:var(--muted); font-size:12.5px; }
   .set table { margin-bottom:8px; } .set td, .set th { padding:3px 5px; border:0; text-align:left; font-size:12.5px; }
   .set th { color:var(--muted); font-weight:600; }
@@ -82,7 +85,7 @@
   .help ol { margin:4px 0 12px; padding-left:22px; } .help li { margin:3px 0; }
   .printonly { display:none; }
   @media print {
-    header, .legend, .hint, #pop, #tools, .problems, #err, #ask, .card.note { display:none !important; }
+    header, .legend, .hint, #pop, #tools, #balF, .problems, #err, #ask, .card.note { display:none !important; }
     main { padding:0; } .wrap { max-height:none; overflow:visible; border:0; } body { background:#fff; font-size:11px; }
     th.name, td.name, thead th { position:static; } td.day, thead th.d { width:24px; min-width:24px; height:22px; font-size:10px; } td.name { min-width:150px; }
     .printonly { display:block; } .printonly h2 { font-size:14px; margin:0 0 8px; } .sign { margin-top:28px; font-size:12px; }
@@ -92,10 +95,10 @@
 </head>
 <body>
 <header>
-  <h1 id="title"></h1>
+  <h1 id="title"></h1><span id="ver"></span>
   <div class="month"><button id="prev">◀</button><span id="mname"></span><button id="next">▶</button></div>
   <button id="lock"></button>
-  <button id="vplan"></button><button id="vhours"></button><button id="vpay"></button><button id="vset"></button><button id="vhelp"></button>
+  <button id="vplan"></button><button id="vhours"></button><button id="vpay"></button><button id="vbal"></button><button id="vset"></button><button id="vhelp"></button>
   <div class="spacer"></div>
   <span id="fstat"></span>
   <button id="undo"></button><button id="fopen"></button><button id="fnew"></button><button id="copy"></button><button id="csv"></button><button id="print"></button><button id="lang"></button>
@@ -115,12 +118,12 @@
 <div id="pop"></div>
 <script>
 window.onerror = function (m, s, l) { var e = document.getElementById("err"); e.style.display = "block"; e.textContent = "JSERR: " + m + " (" + l + ")"; };
-const BUILD = "1.2.2 (8a2b2fa9)";
+const BUILD = "1.3.0 (b2b82584)";
 const CALENDARS = {"2026": {"check": 1922, "hol": ["01-01", "01-02", "03-08", "03-20", "03-21", "03-22", "03-23", "03-24", "05-09", "05-27", "05-28", "06-15", "06-26", "11-08", "11-09", "12-31"], "mourn": ["01-20"], "off": ["03-09", "03-25", "03-26", "03-27", "03-30", "05-11", "05-29", "11-10"]}};
 "use strict";
 // Расчётное ядро: только чистые функции, без экрана и без хранения. Встраивается в программу сборкой и подключается тестами (Node).
 // Правила расчёта и их правовое основание — docs/calculation.md. Формат данных — docs/data-format.md.
-const VERSION = 3;
+const VERSION = 4;
 const pad = n => String(n).padStart(2, "0");
 const iso = (y, m, d) => `${y}-${pad(m)}-${pad(d)}`;
 const mdays = (y, m) => new Date(y, m, 0).getDate();
@@ -128,9 +131,14 @@ const r2 = x => Math.round(x * 100) / 100;
 const hm = s => { const [h, m] = s.split(":").map(Number); return h + m / 60; };
 const fmtT = h => { h = ((h % 24) + 24) % 24; let hh = Math.floor(h + 1e-9), mm = Math.round((h - hh) * 60); if (mm === 60) { hh = (hh + 1) % 24; mm = 0; } return `${pad(hh)}:${pad(mm)}`; };
 const isTime = s => typeof s === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
+function parseTime(v) {                  // время, набранное руками, в 24-часовом виде: «9», «9:30», «9.30», «930», «0930» → «09:30»; неверное → null
+  const m = /^(\d{1,2})(?:[:.,\- ](\d{2})|(\d{2}))?$/.exec(String(v == null ? "" : v).trim()); if (!m) return null;
+  const s = pad(m[1]) + ":" + (m[2] || m[3] || "00"); return isTime(s) ? s : null;
+}
 function isDate(s) { if (typeof s !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false; const [y, m, d] = s.split("-").map(Number); return m >= 1 && m <= 12 && d >= 1 && d <= mdays(y, m); }
 function addDays(ds, by) { const [y, m, d] = ds.split("-").map(Number); const t = new Date(y, m - 1, d + by); return iso(t.getFullYear(), t.getMonth() + 1, t.getDate()); }
-const ABS = ["M", "X", "O"];             // отпуск, больничный, без оплаты
+const ABS = ["M", "X", "O", "N"];        // отпуск, больничный, без оплаты, неявка без причины
+const ABS_NORM = ["M", "X", "O"];        // отсутствия, уменьшающие норму; неявка без причины норму не уменьшает (docs/calculation.md)
 const PERIODS = [1, 3, 6, 12];
 
 // ---------- календарь ----------
@@ -173,16 +181,17 @@ function violations(D, w, ds) {          // [{kind: "rest" | "long" | "minor"}]
 const mkey = (y, m) => `${y}-${pad(m)}`;
 const isClosed = (D, y, m) => !!(D.frozen && D.frozen[mkey(y, m)]);
 function monthStatLive(D, w, y, m) {     // часы, личная норма, ночные, праздничные за месяц — по текущим данным
-  let hours = 0, norm = 0, night = 0, hol = 0, days = 0;
+  let hours = 0, norm = 0, night = 0, hol = 0, days = 0, miss = 0;
   for (let d = 1; d <= mdays(y, m); d++) {
     const ds = iso(y, m, d), c = cellOf(D, w.id, ds);
-    if (inStaff(w, ds) && !(c && c.a)) norm += calNorm(D, ds, Number(w.week) || 40);
+    if (inStaff(w, ds) && !(c && ABS_NORM.includes(c.a))) norm += calNorm(D, ds, Number(w.week) || 40);
+    if (c && c.a === "N") miss++;
     const wk = work(c); if (!wk) continue;
     days++; hours += wk.hours; night += nightOf(wk);
     const span = wk.end - wk.start, today = Math.min(wk.end, 24) - wk.start, tomorrow = Math.max(0, wk.end - 24);
     if (span > 0) hol += wk.hours * ((isHoliday(D, ds) ? today : 0) + (isHoliday(D, addDays(ds, 1)) ? tomorrow : 0)) / span;
   }
-  return { hours: r2(hours), norm: r2(norm * (Number(w.rate) || 1)), night: r2(night), hol: r2(hol), days };
+  return { hours: r2(hours), norm: r2(norm * (Number(w.rate) || 1)), night: r2(night), hol: r2(hol), days, miss };
 }
 function monthStat(D, w, y, m) {         // закрытый месяц отдаёт зафиксированные итоги: их не меняют ни настройки, ни календарь
   const f = D.frozen && D.frozen[mkey(y, m)];
@@ -205,6 +214,11 @@ function periodStat(D, w, y, m) {        // учётный период, в ко
   let hours = 0, norm = 0, holOver = 0;
   for (const mm of periodMonths(D, m)) { const s = monthStat(D, w, y, mm); hours += s.hours; norm += s.norm; holOver += Math.min(s.hol, Math.max(0, s.hours - s.norm)); }
   return { hours: r2(hours), norm: r2(norm), rest: r2(norm - hours), holOver: r2(holOver) };
+}
+function yearBalance(D, w, y) {          // страница «Баланс»: по месяцам года — часы, норма и разница с нормой; месяц без единой смены и неявки ещё не заполнен и в итог не входит
+  const months = []; let hours = 0, norm = 0;
+  for (let m = 1; m <= 12; m++) { const s = monthStat(D, w, y, m), on = s.days > 0 || s.hours > 0 || s.miss > 0; months.push({ hours: s.hours, norm: s.norm, diff: on ? r2(s.hours - s.norm) : null }); if (on) { hours += s.hours; norm += s.norm; } }
+  return { months, hours: r2(hours), norm: r2(norm), diff: r2(hours - norm) };
 }
 function overtime(D, w, y, m) {          // сверхурочные к оплате: в последнем месяце периода или в месяце увольнения; иначе null
   const settle = w.leave ? w.leave.slice(0, 7) === mkey(y, m) : m % (Number(D.period) || 3) === 0;
@@ -370,12 +384,13 @@ function migrate(raw) {                  // принимает содержим�
     const cells = {};
     for (const [k, c] of Object.entries(D.cells)) {
       if (!c || c.c == null || c.c === "") continue;
-      if (ABS.includes(c.c)) { cells[k] = { a: c.c }; continue; }
+      if (ABS_NORM.includes(c.c)) { cells[k] = { a: c.c }; continue; }
       const sh = D.shifts.find(x => String(x.code).toLowerCase() === String(c.c).toLowerCase()); if (!sh) continue;
       const n = makeCell(sh); if (c.s) n.s = c.s; if (c.e) n.e = c.e; cells[k] = n;
     }
     D.cells = cells;
   }
+  // версия 3 → 4: добавлено отсутствие «N» (неявка без причины); прежние данные не меняются, номер повышен, чтобы старая программа такой файл не открывала
   // версия 2 → 3: добавлен код проверяющего (lock); в старых файлах его нет — подставляется «не задан» ниже, остальное без изменений
   const base = emptyData();
   for (const k of Object.keys(base)) if (D[k] == null) D[k] = base[k];
@@ -407,13 +422,13 @@ function validate(D) {                   // список нарушений це
   return e;
 }
 
-if (typeof module !== "undefined") module.exports = { parseStaff, planOf, repeatDays, copyMonth, sha256, hmac, checkCode, lockKey, codeKey, monthSig, verifyLock, setLock, keepLocked, VERSION, ABS, PERIODS, pad, iso, mdays, r2, hm, fmtT, isTime, isDate, addDays, dayType, isHoliday, calNorm, yearNorm, makeCell, work, cellOf, workOf, inStaff, nightOf, restBefore, violations, mkey, isClosed, monthStatLive, monthStat, closeMonth, openMonth, periodMonths, periodStat, overtime, normName, checkGeneral, checkShift, checkOutlet, checkWorker, parseDm, workerHasData, emptyData, migrate, validate };
+if (typeof module !== "undefined") module.exports = { yearBalance, ABS_NORM, parseTime, parseStaff, planOf, repeatDays, copyMonth, sha256, hmac, checkCode, lockKey, codeKey, monthSig, verifyLock, setLock, keepLocked, VERSION, ABS, PERIODS, pad, iso, mdays, r2, hm, fmtT, isTime, isDate, addDays, dayType, isHoliday, calNorm, yearNorm, makeCell, work, cellOf, workOf, inStaff, nightOf, restBefore, violations, mkey, isClosed, monthStatLive, monthStat, closeMonth, openMonth, periodMonths, periodStat, overtime, normName, checkGeneral, checkShift, checkOutlet, checkWorker, parseDm, workerHasData, emptyData, migrate, validate };
 
 
 // ---------- тексты ----------
 const T = {
   az: { title: "Növbə qrafiki", months: ["Yanvar","Fevral","Mart","Aprel","May","İyun","İyul","Avqust","Sentyabr","Oktyabr","Noyabr","Dekabr"], wd: ["B","B.e","Ç.a","Ç","C.a","C","Ş"],
-    vplan: "Qrafik", vhours: "Tabel", vpay: "Əməkhaqqı üçün", vset: "Sazlamalar", vhelp: "Kömək",
+    vplan: "Qrafik", ver: "versiya", vbal: "Balans", balQ: "Ada görə axtarış", balTotal: "İl üzrə cəmi", balNone: "Heç kim tapılmadı.", balTitle: (o, y) => `${o} — Aylar üzrə işlənmiş saatlar: ${y}-ci il`, balHint: "Xanada — ay ərzində faktiki işlənmiş saatlar; altında — norma ilə fərq: «+» — normadan çox, «−» — normadan az. Növbə qoyulmamış ay yekuna daxil edilmir. Siçanı xananın üzərinə gətirin — ayın normasını görəcəksiniz.", vhours: "Tabel", vpay: "Əməkhaqqı üçün", vset: "Sazlamalar", vhelp: "Kömək",
     undo: "↶ Geri al", fopen: "Məlumat faylını aç", fnew: "Məlumat faylı yarat", copy: "Ehtiyat nüsxə", csv: "Excel üçün yüklə", print: "Çap", lang: "Русский",
     lock: "🔓 Ayı bağla", unlock: "🔒 Ay bağlıdır — aç", lockQ: mn => `${mn} ayı bağlansın? Növbələr və yekunlar dəyişikliklərdən qorunacaq.`, lockQV: (mn, n) => `${mn} ayında ${n} pozuntu qalıb. Yenə də bağlansın?`, unlockQ: mn => `${mn} ayı açılsın? Yekunlar cari sazlamalarla yenidən hesablanacaq.`,
     closedNote: "Ay bağlıdır: dəyişiklik etmək olmaz. Düzəliş üçün yuxarıdakı «Ay bağlıdır — aç» düyməsini basın.", yes: "Bəli", no: "Xeyr",
@@ -428,8 +443,8 @@ const T = {
     fBad: "Bu fayl proqramın məlumat faylı deyil və ya zədələnib — yüklənmədi", fConflict: n => `«${n}» faylı başqa yerdə dəyişdirilib.`, fTheirs: "Fayldan yüklə", fMine: "Mənim variantımı yaz",
     worker: "İşçi", hours: "Ay üzrə saat", norm: "Ayın norması", rest: "Dövrün qalığı", people: "nəfər", daysW: "Gün", night: "Gecə saatları", holH: "Bayram saatları",
     none: "✓ Pozuntu yoxdur", probs: n => `Düzəldilməli: ${n}`,
-    off: "İstirahət günü", vac: "Məzuniyyət", sick: "Xəstəlik", unpaid: "Ödənişsiz", fact: "Faktiki vaxt (plandan fərqlidirsə):", reset: "Plan vaxtına qaytar", now: "İndi:",
-    restBefore: r => `əvvəlki növbədən sonra istirahət ${r} saat`, restAfter: r => `sabahkı növbəyədək istirahət ${r} saat`, minorNo: "18 yaşadək — gecə saatları olmaz", abs: { M: "M", X: "X", O: "Ö" },
+    off: "İstirahət günü", vac: "Məzuniyyət", sick: "Xəstəlik", unpaid: "Ödənişsiz", noshow: "İşə gəlməmə", lgNo: "üzrsüz işə gəlməmə", fact: "Faktiki vaxt (plandan fərqlidirsə):", reset: "Plan vaxtına qaytar", now: "İndi:",
+    restBefore: r => `əvvəlki növbədən sonra istirahət ${r} saat`, restAfter: r => `sabahkı növbəyədək istirahət ${r} saat`, minorNo: "18 yaşadək — gecə saatları olmaz", abs: { M: "M", X: "X", O: "Ö", N: "İG" },
     pRest: (n, d, r, a, b, mr) => `<b>${n}, ${d}</b>: növbədən əvvəl istirahət ${r} saat — ən azı ${mr} saat olmalıdır. Əvvəlki növbənin sonu ${a}, bu növbənin başlanğıcı ${b}.`,
     pLong: (n, d, h, mx) => `<b>${n}, ${d}</b>: gün ərzində ${h} saat — ${mx} saatdan çox olmaz.`,
     pMinor: (n, d, h) => `<b>${n}, ${d}</b>: işçinin 18 yaşı tamam olmayıb, növbədə isə ${h} gecə saatı var (22:00–06:00). Gecə işi qadağandır.`,
@@ -438,7 +453,7 @@ const T = {
     noCal: y => `${y}-ci ilin istehsalat təqvimi daxil edilməyib: bayramlar nəzərə alınmır, normalar səhv ola bilər. «Sazlamalar» → «İstehsalat təqvimi».`,
     lgBad: "pozuntu (səbəbi yuxarıda yazılıb)", lgWe: "istirahət günü", lgHol: "bayram günü", lgAbs: "məzuniyyət / xəstəlik", lgFact: "faktiki vaxt plandan fərqlidir", lgOut: "işçi ştatda deyil",
     hint: "Xanaya klikləyin və növbəni seçin. Klaviatura: növbənin kodu — növbəni yazır və sağa keçir, Delete — istirahət günü, oxlar — hərəkət, Enter — seçim pəncərəsi, Ctrl+Z — geri al. Bir neçə xana: siçanın düyməsini basılı saxlayıb çəkin və ya Shift+oxlar — növbə hamısına birdən qoyulur. Siçanı «Dövrün qalığı» rəqəminin üzərinə gətirin — aylar üzrə norma və saatları görəcəksiniz.", restTip: (m, n, h) => `${m}: norma ${n}, saat ${h}`,
-    pay: ["Ayın norması", "İşlənib", "Normaya nisbətən", "Gecə saatları", "Bayram saatları", "onlardan norma daxilində", "onlardan normadan artıq", "Dövrün norması", "Dövr üzrə saat", "Dövr normasından artıq", "İş vaxtından artıq iş (ödənilməli)"],
+    pay: ["Ayın norması", "İşlənib", "Normaya nisbətən", "Gecə saatları", "Bayram saatları", "onlardan norma daxilində", "onlardan normadan artıq", "Dövrün norması", "Dövr üzrə saat", "Dövr normasından artıq", "İş vaxtından artıq iş (ödənilməli)", "İşə gəlməmə günləri"],
     payNote: "Aylıq vəzifə maaşı tam ödənilir. Bayram saatları: aylıq norma daxilində — maaşdan əlavə bir saatlıq maaş, normadan artıq — iki saatlıq maaş (ƏM 164.1). İş vaxtından artıq iş yalnız uçot dövrünün son ayında və ya işdən çıxma ayında hesablanır (ƏM 165.1); artıq ikiqat ödənilmiş bayram saatları ondan çıxılır — bu qayda əmək müqaviləsində yazılmalıdır.",
     tabelTitle: (o, mn, y) => `${o} — İş vaxtının uçotu tabeli: ${mn} ${y}-ci il`, planTitle: (o, mn, y) => `${o} — Növbə qrafiki: ${mn} ${y}-ci il`, sign: "Tərtib etdi: ____________________          Rəhbər: ____________________",
     sGeneral: "Ümumi", sOrg: "Təşkilat", sPeriod: "Uçot dövrü", sP1: "ay", sP3: "rüb", sP6: "yarımil", sP12: "il", sMinRest: "Növbələr arasında ən az istirahət, saat", sMaxDay: "Gündəlik işin ən uzun müddəti, saat",
@@ -451,14 +466,14 @@ const T = {
     sCal: "İstehsalat təqvimi", sCalP: "Tarixlər «gün.ay» şəklində, vergüllə ayrılır. İllik norma rəsmi rəqəmlə üst-üstə düşməlidir. Bağlanmış aylar dəyişmir.",
     sHol: "İş günü hesab edilməyən bayram günləri", sMourn: "Ümumxalq hüzn günü", sOff: "Köçürülmüş istirahət günləri", sYearNorm: (y, n, a) => `${y}: illik norma ${n} saat; aylar üzrə: ${a}`, sCheckBad: c => ` — rəsmi rəqəm ${c} saatdır, tarixləri yoxlayın!`, sAddYear: y => `+ ${y}-ci ili əlavə et`,
     sSnap: "Günlük ehtiyat nüsxələr", sSnapP: "Proqram hər gün ilk dəyişiklikdən əvvəlki vəziyyəti özü yadda saxlayır (bu brauzerdə, 14 gün).", sRestore: "Qaytar", sRestoreQ: d => `${d} tarixinin əvvəlindəki vəziyyət qaytarılsın? Bunu «Geri al» ilə ləğv etmək olar.`, sNoSnap: "Hələ nüsxə yoxdur.", sBuild: "Proqramın versiyası",
-    e: { empty: "Boş saxlamaq olmaz.", dupCode: "Belə kodlu növbə artıq var.", codeLong: "Kod ən çoxu 3 işarə ola bilər.", time: "Vaxt səhvdir: başlanğıc və son fərqli olmalıdır.", tooLong: "Növbə gündəlik işin ən uzun müddətindən çoxdur.", brk: "Fasilə 0-dan 180 dəqiqəyədək olmalıdır.", dupName: "Belə adlı iş yeri artıq var.", dupWorker: "Belə adlı işçi artıq siyahıdadır.", rate: "Ştat vahidi 0,1-dən 1-dək olmalıdır.", date: "Tarix səhvdir.", dates: "İşdən çıxma tarixi işə qəbul tarixindən əvvəl ola bilməz.", cellsBefore: "İşə qəbul tarixindən əvvəl qrafikdə qeydlər var — əvvəlcə onları silin.", cellsAfter: "İşdən çıxma tarixindən sonra qrafikdə qeydlər var — əvvəlcə onları silin.", range: "Yolverilməz qiymət.", minRest: "Növbələr arasında istirahət 12 saatdan az ola bilməz (ƏM 103.4).", maxDay: "Gündəlik iş 12 saatdan çox ola bilməz (ƏM 96.1).", calDate: x => `Tarix anlaşılmadı: ${x}. Nümunə: 1.01, 20.01`, hasData: "Bu işçinin qrafikdə qeydləri var — silmək əvəzinə işdən çıxma tarixini yazın.", outletUsed: "Bu iş yerində işçilər var — silmək olmaz.", code: "Kod 4-dən 32 işarəyədək olmalıdır.", codeRep: "Kodlar üst-üstə düşmür.", codeWrong: "Kod səhvdir.", pasteEmpty: "Siyahı boşdur: S.A.A. olan sətirləri yapışdırın.", snapLock: "Bu nüsxəni qaytarmaq olmaz: orada yoxlayıcının bağladığı ayların işçiləri yoxdur." },
+    e: { empty: "Boş saxlamaq olmaz.", dupCode: "Belə kodlu növbə artıq var.", codeLong: "Kod ən çoxu 3 işarə ola bilər.", time: "Vaxt səhvdir: başlanğıc və son fərqli olmalıdır.", timeFmt: "Vaxtı 24 saatlıq formatda yazın, məsələn 09:00 və ya 18:30.", tooLong: "Növbə gündəlik işin ən uzun müddətindən çoxdur.", brk: "Fasilə 0-dan 180 dəqiqəyədək olmalıdır.", dupName: "Belə adlı iş yeri artıq var.", dupWorker: "Belə adlı işçi artıq siyahıdadır.", rate: "Ştat vahidi 0,1-dən 1-dək olmalıdır.", date: "Tarix səhvdir.", dates: "İşdən çıxma tarixi işə qəbul tarixindən əvvəl ola bilməz.", cellsBefore: "İşə qəbul tarixindən əvvəl qrafikdə qeydlər var — əvvəlcə onları silin.", cellsAfter: "İşdən çıxma tarixindən sonra qrafikdə qeydlər var — əvvəlcə onları silin.", range: "Yolverilməz qiymət.", minRest: "Növbələr arasında istirahət 12 saatdan az ola bilməz (ƏM 103.4).", maxDay: "Gündəlik iş 12 saatdan çox ola bilməz (ƏM 96.1).", calDate: x => `Tarix anlaşılmadı: ${x}. Nümunə: 1.01, 20.01`, hasData: "Bu işçinin qrafikdə qeydləri var — silmək əvəzinə işdən çıxma tarixini yazın.", outletUsed: "Bu iş yerində işçilər var — silmək olmaz.", code: "Kod 4-dən 32 işarəyədək olmalıdır.", codeRep: "Kodlar üst-üstə düşmür.", codeWrong: "Kod səhvdir.", pasteEmpty: "Siyahı boşdur: S.A.A. olan sətirləri yapışdırın.", snapLock: "Bu nüsxəni qaytarmaq olmaz: orada yoxlayıcının bağladığı ayların işçiləri yoxdur." },
     help: [["Ayda bir dəfə — qrafik", ["Ayı seçin (◀ ▶).", "İşçinin sətrində günün xanasına klikləyin və növbəni seçin. Boş xana — istirahət günü.", "Növbəni birdən bir neçə xanaya qoymaq üçün siçanın düyməsini basılı saxlayıb xanaların üzərindən çəkin və növbəni seçin. Elə oradaca — «Bu günləri ayın sonunadək təkrarla».", "Qrafik keçən aya oxşayırsa — «Keçən ayın növbələrini köçür», sonra fərqləri düzəldin.", "Növbənin yanında qırmızı yazı varsa, onu qoymaq olmaz — səbəbi orada yazılıb.", "Yuxarıdakı «Düzəldilməli» siyahısı boş olmalıdır. Cümləyə klikləsəniz, proqram həmin xananı göstərəcək.", "«Çap» düyməsi ilə qrafiki çap edin və işçiləri tanış edin."]],
-           ["Ay ərzində", ["İşçi plandan fərqli işləyibsə (gec bağlanıb, tez gedib), xanaya klikləyin və faktiki vaxtı yazın.", "Məzuniyyət, xəstəlik, ödənişsiz gün — eyni pəncərədən seçilir. Həmin günlər üçün norma azalır.", "İşə gəlməyib — «İstirahət günü» seçin; əvəz edən işçiyə növbə qoyun."]],
+           ["Ay ərzində", ["İşçi plandan fərqli işləyibsə (gec bağlanıb, tez gedib), xanaya klikləyin və faktiki vaxtı yazın.", "Məzuniyyət, xəstəlik, ödənişsiz gün — eyni pəncərədən seçilir. Həmin günlər üçün norma azalır.", "Üzrsüz səbəbdən işə gəlməyib — «İşə gəlməmə» seçin (bu gün üçün norma azalmır); əvəz edən işçiyə növbə qoyun."]],
            ["Ayın sonu", ["«Tabel» — iş saatları gün-gün. «Çap» və ya «Excel üçün yüklə».", "«Əməkhaqqı üçün» — mühasib üçün xülasə: norma, saatlar, gecə və bayram saatları, dövrün sonunda iş vaxtından artıq iş.", "Tabel mühasibə verildikdən sonra «Ayı bağla» düyməsini basın: ay təsadüfi dəyişikliklərdən qorunacaq.", "Ayları yoxlayıcı bağlayırsa, ayı bağlamaq və açmaq yalnız onun kodu ilə mümkündür."]],
            ["Məlumatın saxlanması", ["Bir dəfə «Məlumat faylı yarat» düyməsini basın və faylı seçdiyiniz qovluqda saxlayın (məsələn, OneDrive). Bundan sonra hər dəyişiklik həmin fayla özü yazılır.", "Proqramı yenidən açanda «Faylı qoş» düyməsi görünərsə, onu basın.", "Başqa kompüterdə işləmək üçün məlumat faylını ora köçürün və «Məlumat faylını aç» basın.", "Eyni məlumat faylı ilə eyni vaxtda yalnız bir nəfər işləməlidir.", "Səhv etdinizsə: «Geri al» (Ctrl+Z); köhnə vəziyyət — «Sazlamalar» → «Günlük ehtiyat nüsxələr»."]],
            ["Yeni işçi, yeni növbə", ["«Sazlamalar» bölməsində işçiləri, növbələri və iş yerlərini dəyişmək olar.", "İşçilər çoxdursa, siyahını Excel-dən kopyalayıb «Sazlamalar» → «İşçilər» bölməsinə yapışdırın.", "İşdən çıxan işçini silməyin — işdən çıxma tarixini yazın."]]] },
   ru: { title: "График смен", months: ["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"], wd: ["Вс","Пн","Вт","Ср","Чт","Пт","Сб"],
-    vplan: "График", vhours: "Табель", vpay: "Для зарплаты", vset: "Настройки", vhelp: "Справка",
+    vplan: "График", ver: "версия", vbal: "Баланс", balQ: "Поиск по имени", balTotal: "Итого за год", balNone: "Никого не найдено.", balTitle: (o, y) => `${o} — Отработанные часы по месяцам: ${y} год`, balHint: "В ячейке — сколько часов фактически отработано за месяц; ниже — разница с нормой: «+» — больше нормы, «−» — меньше. Месяц без смен в итог не входит. Наведите мышь на ячейку — увидите норму месяца.", vhours: "Табель", vpay: "Для зарплаты", vset: "Настройки", vhelp: "Справка",
     undo: "↶ Отменить", fopen: "Открыть файл данных", fnew: "Создать файл данных", copy: "Резервная копия", csv: "Скачать для Excel", print: "Печать", lang: "Azərbaycanca",
     lock: "🔓 Закрыть месяц", unlock: "🔒 Месяц закрыт — открыть", lockQ: mn => `Закрыть ${mn}? Смены и итоги будут защищены от изменений.`, lockQV: (mn, n) => `В месяце ${mn} осталось нарушений: ${n}. Всё равно закрыть?`, unlockQ: mn => `Открыть ${mn}? Итоги будут пересчитаны по текущим настройкам.`,
     closedNote: "Месяц закрыт: изменения запрещены. Чтобы исправить, нажмите вверху «Месяц закрыт — открыть».", yes: "Да", no: "Нет",
@@ -473,8 +488,8 @@ const T = {
     fBad: "Это не файл данных программы или он повреждён — не загружен", fConflict: n => `Файл «${n}» изменён в другом месте.`, fTheirs: "Загрузить из файла", fMine: "Записать мою версию",
     worker: "Работник", hours: "Часов за месяц", norm: "Норма месяца", rest: "Остаток периода", people: "чел.", daysW: "Дней", night: "Ночные часы", holH: "Праздничные часы",
     none: "✓ Нарушений нет", probs: n => `Нужно исправить: ${n}`,
-    off: "Выходной", vac: "Отпуск", sick: "Больничный", unpaid: "Без оплаты", fact: "Фактическое время (если отличалось от плана):", reset: "Вернуть плановое время", now: "Сейчас:",
-    restBefore: r => `после вчерашней смены отдых ${r} ч`, restAfter: r => `до завтрашней смены отдых ${r} ч`, minorNo: "до 18 лет — ночные часы нельзя", abs: { M: "ОТ", X: "Б", O: "А" },
+    off: "Выходной", vac: "Отпуск", sick: "Больничный", unpaid: "Без оплаты", noshow: "Неявка", lgNo: "неявка без причины", fact: "Фактическое время (если отличалось от плана):", reset: "Вернуть плановое время", now: "Сейчас:",
+    restBefore: r => `после вчерашней смены отдых ${r} ч`, restAfter: r => `до завтрашней смены отдых ${r} ч`, minorNo: "до 18 лет — ночные часы нельзя", abs: { M: "ОТ", X: "Б", O: "А", N: "НН" },
     pRest: (n, d, r, a, b, mr) => `<b>${n}, ${d}</b>: отдых перед сменой ${r} ч — нужно не меньше ${mr}. Предыдущая смена закончилась в ${a}, эта начинается в ${b}.`,
     pLong: (n, d, h, mx) => `<b>${n}, ${d}</b>: за день ${h} ч — больше ${mx} часов нельзя.`,
     pMinor: (n, d, h) => `<b>${n}, ${d}</b>: работнику нет 18 лет, а в смене ${h} ч ночного времени (22:00–06:00). Ночная работа запрещена.`,
@@ -483,7 +498,7 @@ const T = {
     noCal: y => `Производственный календарь ${y} года не внесён: праздники не учитываются, нормы могут быть неверными. «Настройки» → «Производственный календарь».`,
     lgBad: "нарушение (причина написана вверху)", lgWe: "выходной", lgHol: "праздник", lgAbs: "отпуск / больничный", lgFact: "фактическое время отличается от плана", lgOut: "работник не в штате",
     hint: "Щёлкните по ячейке и выберите смену. С клавиатуры: код смены — ставит смену и переходит вправо, Delete — выходной, стрелки — переход, Enter — окно выбора, Ctrl+Z — отменить. Несколько ячеек: проведите мышью с нажатой кнопкой или Shift+стрелки — смена ставится во все сразу. Наведите мышь на число «Остаток периода» — увидите норму и часы по месяцам.", restTip: (m, n, h) => `${m}: норма ${n}, часы ${h}`,
-    pay: ["Норма месяца", "Отработано", "К норме", "Ночные часы", "Праздничные часы", "из них в пределах нормы", "из них сверх нормы", "Норма периода", "Часов за период", "Превышение нормы периода", "Сверхурочные к оплате"],
+    pay: ["Норма месяца", "Отработано", "К норме", "Ночные часы", "Праздничные часы", "из них в пределах нормы", "из них сверх нормы", "Норма периода", "Часов за период", "Превышение нормы периода", "Сверхурочные к оплате", "Дни неявки"],
     payNote: "Оклад за месяц выплачивается полностью. Праздничные часы: в пределах нормы месяца — оклад плюс одна часовая ставка, сверх нормы — плюс две (ст. 164.1 ТК). Сверхурочные считаются только в последнем месяце учётного периода или в месяце увольнения (ст. 165.1); праздничные часы, уже оплаченные вдвойне, из них вычитаются — это правило нужно записать в трудовом договоре.",
     tabelTitle: (o, mn, y) => `${o} — Табель учёта рабочего времени: ${mn} ${y} года`, planTitle: (o, mn, y) => `${o} — График смен: ${mn} ${y} года`, sign: "Составил: ____________________          Руководитель: ____________________",
     sGeneral: "Общее", sOrg: "Организация", sPeriod: "Учётный период", sP1: "месяц", sP3: "квартал", sP6: "полугодие", sP12: "год", sMinRest: "Наименьший отдых между сменами, ч", sMaxDay: "Наибольшая работа за день, ч",
@@ -496,9 +511,9 @@ const T = {
     sCal: "Производственный календарь", sCalP: "Даты в виде «день.месяц», через запятую. Норма года должна совпасть с официальной цифрой. Закрытые месяцы не меняются.",
     sHol: "Нерабочие праздничные дни", sMourn: "День всенародной скорби", sOff: "Перенесённые выходные", sYearNorm: (y, n, a) => `${y}: норма года ${n} ч; по месяцам: ${a}`, sCheckBad: c => ` — официальная цифра ${c} ч, проверьте даты!`, sAddYear: y => `+ Добавить ${y} год`,
     sSnap: "Резервные копии по дням", sSnapP: "Программа сама запоминает состояние перед первым изменением каждого дня (в этом браузере, 14 дней).", sRestore: "Вернуть", sRestoreQ: d => `Вернуть состояние на начало ${d}? Это можно отменить кнопкой «Отменить».`, sNoSnap: "Копий пока нет.", sBuild: "Версия программы",
-    e: { empty: "Нельзя оставить пустым.", dupCode: "Смена с таким кодом уже есть.", codeLong: "Код — не длиннее 3 знаков.", time: "Время неверное: начало и конец должны различаться.", tooLong: "Смена длиннее наибольшей работы за день.", brk: "Перерыв — от 0 до 180 минут.", dupName: "Точка с таким названием уже есть.", dupWorker: "Работник с таким именем уже есть в списке.", rate: "Ставка — от 0,1 до 1.", date: "Дата неверная.", dates: "Дата увольнения не может быть раньше даты приёма.", cellsBefore: "В графике есть записи раньше даты приёма — сначала уберите их.", cellsAfter: "В графике есть записи позже даты увольнения — сначала уберите их.", range: "Недопустимое значение.", minRest: "Отдых между сменами не может быть меньше 12 часов (ст. 103.4 ТК).", maxDay: "Работа за день не может быть больше 12 часов (ст. 96.1 ТК).", calDate: x => `Дата не распознана: ${x}. Пример: 1.01, 20.01`, hasData: "У этого работника есть записи в графике — вместо удаления поставьте дату увольнения.", outletUsed: "На этой точке есть работники — удалить нельзя.", code: "Код — от 4 до 32 знаков.", codeRep: "Коды не совпадают.", codeWrong: "Код неверный.", pasteEmpty: "Список пуст: вставьте строки с ФИО.", snapLock: "Эту копию вернуть нельзя: в ней нет работников из месяцев, закрытых проверяющим." },
+    e: { empty: "Нельзя оставить пустым.", dupCode: "Смена с таким кодом уже есть.", codeLong: "Код — не длиннее 3 знаков.", time: "Время неверное: начало и конец должны различаться.", timeFmt: "Время пишется в 24-часовом виде, например 09:00 или 18:30.", tooLong: "Смена длиннее наибольшей работы за день.", brk: "Перерыв — от 0 до 180 минут.", dupName: "Точка с таким названием уже есть.", dupWorker: "Работник с таким именем уже есть в списке.", rate: "Ставка — от 0,1 до 1.", date: "Дата неверная.", dates: "Дата увольнения не может быть раньше даты приёма.", cellsBefore: "В графике есть записи раньше даты приёма — сначала уберите их.", cellsAfter: "В графике есть записи позже даты увольнения — сначала уберите их.", range: "Недопустимое значение.", minRest: "Отдых между сменами не может быть меньше 12 часов (ст. 103.4 ТК).", maxDay: "Работа за день не может быть больше 12 часов (ст. 96.1 ТК).", calDate: x => `Дата не распознана: ${x}. Пример: 1.01, 20.01`, hasData: "У этого работника есть записи в графике — вместо удаления поставьте дату увольнения.", outletUsed: "На этой точке есть работники — удалить нельзя.", code: "Код — от 4 до 32 знаков.", codeRep: "Коды не совпадают.", codeWrong: "Код неверный.", pasteEmpty: "Список пуст: вставьте строки с ФИО.", snapLock: "Эту копию вернуть нельзя: в ней нет работников из месяцев, закрытых проверяющим." },
     help: [["Раз в месяц — график", ["Выберите месяц (◀ ▶).", "В строке работника щёлкните по ячейке дня и выберите смену. Пустая ячейка — выходной.", "Чтобы поставить смену сразу в несколько ячеек, проведите по ним мышью с нажатой кнопкой и выберите смену. Там же — «Повторить эти дни до конца месяца».", "Если график похож на прошлый месяц — «Скопировать смены прошлого месяца», затем поправьте отличия.", "Если рядом со сменой красная надпись, ставить её нельзя — причина написана там же.", "Список «Нужно исправить» вверху должен быть пустым. Щелчок по фразе покажет нужную ячейку.", "Кнопкой «Печать» распечатайте график и ознакомьте работников."]],
-           ["В течение месяца", ["Работник отработал не по плану (закрылись позже, ушёл раньше) — щёлкните по ячейке и впишите фактическое время.", "Отпуск, больничный, день без оплаты выбираются в том же окне. На эти дни норма уменьшается.", "Не вышел — выберите «Выходной»; заменившему поставьте смену."]],
+           ["В течение месяца", ["Работник отработал не по плану (закрылись позже, ушёл раньше) — щёлкните по ячейке и впишите фактическое время.", "Отпуск, больничный, день без оплаты выбираются в том же окне. На эти дни норма уменьшается.", "Не вышел без причины — выберите «Неявка» (норма за этот день не уменьшается); заменившему поставьте смену."]],
            ["Конец месяца", ["«Табель» — часы по дням. «Печать» или «Скачать для Excel».", "«Для зарплаты» — свод для бухгалтера: норма, часы, ночные и праздничные часы, в конце периода — сверхурочные.", "Когда табель передан бухгалтеру, нажмите «Закрыть месяц»: он будет защищён от случайных изменений.", "Если месяцы закрывает проверяющий, закрыть и открыть месяц можно только с его кодом."]],
            ["Где хранятся данные", ["Один раз нажмите «Создать файл данных» и сохраните файл в выбранной папке (например, OneDrive). После этого каждое изменение само записывается в этот файл.", "Если при следующем открытии программы появилась кнопка «Подключить файл» — нажмите её.", "Чтобы работать на другом компьютере, перенесите туда файл данных и нажмите «Открыть файл данных».", "С одним файлом данных одновременно должен работать один человек.", "Ошиблись — «Отменить» (Ctrl+Z); состояние прошлых дней — «Настройки» → «Резервные копии по дням»."]],
            ["Новый работник, новая смена", ["В «Настройках» меняются работники, смены и точки.", "Работников много — скопируйте список из Excel и вставьте его в «Настройках» → «Работники».", "Уволенного не удаляйте — поставьте дату увольнения."]]] } };
@@ -584,9 +599,10 @@ function loadFallback() { const i = document.createElement("input"); i.type = "f
 })();
 
 // ---------- вопрос с подтверждением ----------
-function ask(text, onYes) { const a = $("ask"), t = L(); a.innerHTML = `${esc(text)} <button class="primary small" id="askY">${t.yes}</button><button class="small" id="askN">${t.no}</button>`; a.style.display = "block"; $("askY").onclick = () => { a.style.display = "none"; onYes(); }; $("askN").onclick = () => { a.style.display = "none"; }; }
+const fitHead = () => document.documentElement.style.setProperty("--hh", document.querySelector("header").offsetHeight + "px");   // вопрос и фраза об ошибке держатся под шапкой, а не за ней
+function ask(text, onYes) { fitHead(); const a = $("ask"), t = L(); a.innerHTML = `${esc(text)} <button class="primary small" id="askY">${t.yes}</button><button class="small" id="askN">${t.no}</button>`; a.style.display = "block"; $("askY").onclick = () => { a.style.display = "none"; onYes(); }; $("askN").onclick = () => { a.style.display = "none"; }; }
 function askCode(text, onKey) {          // вопрос с кодом проверяющего: действие выполняется только при верном коде
-  const a = $("ask"), t = L(); a.innerHTML = `${esc(text)} ${t.codeAsk} <input type="password" id="askC" autocomplete="new-password"> <button class="primary small" id="askY">${t.yes}</button><button class="small" id="askN">${t.no}</button><b id="askE"></b>`; a.style.display = "block"; $("askC").focus();
+  fitHead(); const a = $("ask"), t = L(); a.innerHTML = `${esc(text)} ${t.codeAsk} <input type="password" id="askC" autocomplete="new-password"> <button class="primary small" id="askY">${t.yes}</button><button class="small" id="askN">${t.no}</button><b id="askE"></b>`; a.style.display = "block"; $("askC").focus();
   const go = () => { const key = codeKey(D, $("askC").value); if (!key) { $("askE").textContent = t.e.codeWrong; $("askC").select(); return; } a.style.display = "none"; onKey(key); };
   $("askY").onclick = go; $("askC").onkeydown = e => { if (e.key === "Enter") go(); }; $("askN").onclick = () => { a.style.display = "none"; };
 }
@@ -638,13 +654,13 @@ function renderHeader() {
   const t = L();
   document.documentElement.lang = ui.lang;
   const ttl = (D.org ? D.org + " — " : "") + t.title;
-  $("title").textContent = ttl; document.title = ttl; $("mname").textContent = `${t.months[ui.month - 1]} ${ui.year}`;
-  for (const v of ["plan", "hours", "pay", "set", "help"]) { $("v" + v).textContent = t["v" + v]; $("v" + v).className = ui.view === v ? "on" : ""; }
+  $("title").textContent = ttl; document.title = ttl; $("mname").textContent = ui.view === "bal" ? String(ui.year) : `${t.months[ui.month - 1]} ${ui.year}`; $("ver").textContent = `${t.ver} ${BUILD.split(" ")[0]}`; $("ver").title = BUILD;
+  for (const v of ["plan", "hours", "pay", "bal", "set", "help"]) { $("v" + v).textContent = t["v" + v]; $("v" + v).className = ui.view === v ? "on" : ""; }
   for (const b of ["undo", "fopen", "fnew", "copy", "csv", "print", "lang"]) $(b).textContent = t[b];
   $("lock").textContent = closedNow() ? t.unlock : t.lock; $("lock").style.display = D.staff.length ? "" : "none";
   $("undo").disabled = !undoStack.length;
-  $("csv").style.display = ui.view === "hours" || ui.view === "pay" ? "" : "none";
-  $("print").style.display = ui.view === "plan" || ui.view === "hours" || ui.view === "pay" ? "" : "none";
+  $("csv").style.display = ui.view === "hours" || ui.view === "pay" || ui.view === "bal" ? "" : "none";
+  $("print").style.display = ui.view === "plan" || ui.view === "hours" || ui.view === "pay" || ui.view === "bal" ? "" : "none";
   const fs = $("fstat");
   fs.className = fstate === "ok" ? "ok" : "warn";
   if (fstate === "ok") fs.textContent = t.fSaved(fname, ftime);
@@ -656,10 +672,10 @@ function renderHeader() {
 }
 
 function render() {
-  renderHeader();
+  renderHeader(); fitHead();
   const t = L(), { year: y, month: m } = ui, grid = ui.view === "plan" || ui.view === "hours", closed = closedNow();
   const mn = t.months[m - 1].toLowerCase();
-  $("ptitle").textContent = ui.view === "plan" ? t.planTitle(D.org, mn, y) : t.tabelTitle(D.org, mn, y); $("sign").textContent = t.sign;
+  $("ptitle").textContent = ui.view === "bal" ? t.balTitle(D.org, y) : ui.view === "plan" ? t.planTitle(D.org, mn, y) : t.tabelTitle(D.org, mn, y); $("sign").textContent = t.sign;
   $("notes").innerHTML = (setMsg ? `<div class="card msg${msgOk ? " ok" : ""}">${esc(setMsg)}</div>` : "") + (!D.staff.length && ui.view !== "set" && ui.view !== "help" ? `<div class="card note">${t.emptyNote}</div>` : "") + (closed && grid ? `<div class="card note">${D.lock ? t.closedNoteCode : t.closedNote}</div>` : "");
   $("tools").innerHTML = ui.view === "plan" && D.staff.length && !closed ? `<button id="cpm">${t.cpm}</button>` : ""; if ($("cpm")) $("cpm").onclick = copyPrev;
   const pr = grid && D.staff.length ? problems() : [], box = $("problems");
@@ -668,12 +684,13 @@ function render() {
   box.className = "card problems" + (pr.length ? "" : " none");
   box.innerHTML = pr.length ? `<h2>${t.probs(pr.length)}</h2><ul>${pr.map((p, i) => `<li data-i="${i}" class="${p.ds ? "go" : ""}">${p.html}</li>`).join("")}</ul>` : `<h2>${t.none}</h2>`;
   box.querySelectorAll("li.go").forEach(li => li.onclick = () => { const p = pr[+li.dataset.i]; cur = { id: p.id, ds: p.ds }; sel = null; ui.view = "plan"; render(); const el = document.querySelector("td.day.cur"); if (el) el.scrollIntoView({ block: "center", inline: "center" }); });
-  $("legend").innerHTML = `<span><i style="background:var(--bad)"></i>${t.lgBad}</span><span><i style="background:var(--we)"></i>${t.lgWe}</span><span><i style="background:var(--hol)"></i>${t.lgHol}</span><span><i style="background:var(--abs)"></i>${t.lgAbs}</span><span><i style="background:var(--accent);border-radius:50%;width:8px;height:8px"></i>${t.lgFact}</span><span><i style="background:repeating-linear-gradient(45deg,#f3f3f3,#f3f3f3 3px,#d9d9d9 3px,#d9d9d9 6px)"></i>${t.lgOut}</span>`;
-  $("hint").textContent = !D.staff.length ? "" : ui.view === "plan" ? t.hint : ui.view === "pay" ? t.payNote : "";
+  $("legend").innerHTML = `<span><i style="background:var(--bad)"></i>${t.lgBad}</span><span><i style="background:var(--we)"></i>${t.lgWe}</span><span><i style="background:var(--hol)"></i>${t.lgHol}</span><span><i style="background:var(--abs)"></i>${t.lgAbs}</span><span><i style="background:#ffe3bd"></i>${t.lgNo}</span><span><i style="background:var(--accent);border-radius:50%;width:8px;height:8px"></i>${t.lgFact}</span><span><i style="background:repeating-linear-gradient(45deg,#f3f3f3,#f3f3f3 3px,#d9d9d9 3px,#d9d9d9 6px)"></i>${t.lgOut}</span>`;
+  $("hint").textContent = !D.staff.length ? "" : ui.view === "plan" ? t.hint : ui.view === "pay" ? t.payNote : ui.view === "bal" ? t.balHint : "";
   const body = $("body");
   if (ui.view === "set") { body.innerHTML = settingsHtml(); bindSettings(); return; }
   if (ui.view === "help") { body.innerHTML = `<div class="card help">${t.help.map(([h, items]) => `<h2>${h}</h2><ol>${items.map(x => `<li>${x}</li>`).join("")}</ol>`).join("")}</div>`; return; }
   if (!D.staff.length) { body.innerHTML = ""; return; }
+  if (ui.view === "bal") { body.innerHTML = `<div id="balF" style="margin-bottom:10px"><input id="balQ" type="search" placeholder="${t.balQ}" value="${esc(ui.q || "")}"></div><div id="balT">${balTable()}</div>`; $("balQ").oninput = () => { ui.q = $("balQ").value; $("balT").innerHTML = balTable(); }; return; }   // при поиске перерисовывается только таблица: поле не теряет курсор
   if (ui.view === "pay") { body.innerHTML = `<div class="wrap"><table class="pay">${payRows().map((r, i) => i ? `<tr><td class="name">${esc(r[0])}<small>${esc(r[1])}</small></td>${r.slice(2).map(x => `<td>${x}</td>`).join("")}</tr>` : `<thead><tr><th class="name">${r[0]}</th>${r.slice(2).map(x => `<th>${x}</th>`).join("")}</tr></thead>`).join("")}</table></div>`; return; }
   const nd = mdays(y, m), hrs = ui.view === "hours", rb = rangeBox();
   let h = `<div class="wrap"><table class="${closed ? "closed" : ""}"><thead><tr><th class="name">${t.worker}</th>`;
@@ -690,7 +707,7 @@ function render() {
         const ds = iso(y, m, d), c = cellOf(D, w.id, ds), wk = work(c);
         let cls = "day " + dcls(ds), txt = "";
         if (!inStaff(w, ds)) cls = "day out";
-        else if (c && c.a) { cls += " abs"; txt = t.abs[c.a]; }
+        else if (c && c.a) { cls += c.a === "N" ? " abs noshow" : " abs"; txt = t.abs[c.a]; }
         else if (wk) { txt = hrs ? num(wk.hours) : esc(c.c); if (hrs) cls += " hrs"; if (violations(D, w, ds).length) cls += " bad"; if (c.s || c.e) cls += " fact"; }
         if (cur && cur.id === w.id && cur.ds === ds) cls += " cur";
         if (inBox(rb, w.id, ds)) cls += " in";
@@ -711,11 +728,31 @@ function render() {
   });
 }
 
+// ---------- баланс за год: часы по месяцам у каждого работника ----------
+const balTeams = () => { const q = normName(ui.q || ""), a = `${ui.year}-01-01`, b = `${ui.year}-12-31`;   // кто числился в этом году и подходит под поиск по имени
+  return byOutlet().map(g => ({ name: g.name, team: g.team.filter(w => (!w.leave || w.leave >= a) && (!w.hire || w.hire <= b) && normName(w.name).includes(q)) })).filter(g => g.team.length); };
+const sign = x => x > 0 ? "+" + num(x) : x < 0 ? "−" + num(-x) : "0";
+function balTable() {
+  const t = L(), y = ui.year, teams = balTeams(); if (!teams.length) return `<div class="card">${t.balNone}</div>`;
+  const diff = x => `<small class="${x > 0 ? "plus" : ""}">${sign(x)}</small>`;
+  let h = `<div class="wrap"><table><thead><tr><th class="name">${t.worker}</th>${t.months.map(x => `<th>${x}</th>`).join("")}<th>${t.balTotal}</th></tr></thead><tbody>`;
+  for (const g of teams) {
+    h += `<tr class="group"><td class="name">${esc(g.name)}</td><td colspan="13"></td></tr>`;
+    for (const w of g.team) { const b = yearBalance(D, w, y);
+      h += `<tr><td class="name">${esc(w.name)}<small>${esc(w.pos)}</small></td>${b.months.map((s, i) => `<td class="bal"${s.norm || s.hours ? ` title="${esc(t.restTip(mlow(i + 1), num(s.norm), num(s.hours)))}"` : ""}>${s.diff === null ? "" : num(s.hours) + diff(s.diff)}</td>`).join("")}<td class="bal tot">${num(b.hours)}${diff(b.diff)}</td></tr>`; }
+  }
+  return h + "</tbody></table></div>";
+}
+function balRows() {
+  const t = L(), rows = [[t.worker, t.sOutlet, ...t.months, t.balTotal, t.norm]];
+  for (const g of balTeams()) for (const w of g.team) { const b = yearBalance(D, w, ui.year); rows.push([w.name, g.name, ...b.months.map(s => s.diff === null ? "" : num(s.hours)), num(b.hours), num(b.norm)]); }
+  return rows;
+}
 function payRows() {
   const t = L(), { year: y, month: m } = ui, rows = [[t.worker, "", ...t.pay.map((x, i) => i === 7 || i === 8 ? `${x} (${periodLabel()})` : x)]];
   for (const g of byOutlet()) for (const w of g.team.filter(visible)) {
     const s = monthStat(D, w, y, m), p = periodStat(D, w, y, m), over = Math.min(s.hol, Math.max(0, s.hours - s.norm)), ot = overtime(D, w, y, m);
-    rows.push([w.name, g.name, num(s.norm), num(s.hours), (s.hours - s.norm > 0 ? "+" : "") + num(s.hours - s.norm), num(s.night), num(s.hol), num(s.hol - over), num(over), num(p.norm), num(p.hours), ot ? num(ot.over) : "", ot ? num(ot.pay) : ""]);
+    rows.push([w.name, g.name, num(s.norm), num(s.hours), (s.hours - s.norm > 0 ? "+" : "") + num(s.hours - s.norm), num(s.night), num(s.hol), num(s.hol - over), num(over), num(p.norm), num(p.hours), ot ? num(ot.over) : "", ot ? num(ot.pay) : "", s.miss || 0]);
   }
   return rows;
 }
@@ -742,7 +779,7 @@ function openPop() {
   if (multi(box)) {                      // несколько ячеек: смена или отсутствие ставится во все сразу
     let h = `<h3>${t.selTitle(box.ids.length, dlabel(box.from), dlabel(box.to))}</h3><div class="opts">`;
     for (const sh of D.shifts) if (isTime(sh.start) && isTime(sh.end) && sh.code) h += `<button data-c="${esc(sh.code)}"><span><b>${esc(sh.code)}</b> · ${sh.start}–${sh.end}</span></button>`;
-    h += `</div><div class="row"><button data-a="">${t.off}</button><button data-a="M">${t.vac}</button><button data-a="X">${t.sick}</button><button data-a="O">${t.unpaid}</button></div>`;
+    h += `</div><div class="row"><button data-a="">${t.off}</button><button data-a="M">${t.vac}</button><button data-a="X">${t.sick}</button><button data-a="O">${t.unpaid}</button><button data-a="N">${t.noshow}</button></div>`;
     if (box.days > 1 && +box.to.slice(8) < mdays(ui.year, ui.month)) h += `<div class="fact"><button id="rep">${t.repeat(box.days)}</button><div style="margin-top:4px">${t.repeatP}</div></div>`;
     pop.innerHTML = h;
     pop.querySelectorAll("button[data-c]").forEach(b => b.onclick = () => { setCells(rangeCells(box, makeCell(D.shifts.find(x => String(x.code) === b.dataset.c)))); closePop(); });
@@ -761,14 +798,15 @@ function openPop() {
     const why = [bad(before) ? t.restBefore(num(before)) : "", bad(after) ? t.restAfter(num(after)) : "", w.minor && nightOf(trial) > 0 ? t.minorNo : ""].filter(Boolean).join("<br>");
     h += `<button data-c="${esc(sh.code)}" class="${same(sh) ? "sel " : ""}${why ? "warn" : ""}"><span><b>${esc(sh.code)}</b> · ${sh.start}–${sh.end}</span>${why ? `<em>${why}</em>` : ""}</button>`;
   }
-  h += `</div><div class="row"><button data-a="" class="${c.c || c.a ? "" : "sel"}">${t.off}</button><button data-a="M" class="${c.a === "M" ? "sel" : ""}">${t.vac}</button><button data-a="X" class="${c.a === "X" ? "sel" : ""}">${t.sick}</button><button data-a="O" class="${c.a === "O" ? "sel" : ""}">${t.unpaid}</button></div>`;
-  if (wk) h += `<div class="fact">${t.fact}<br><input type="time" id="fs" value="${c.s || c.ps}"> – <input type="time" id="fe" value="${c.e || c.pe}"> ${c.s || c.e ? `<button id="fr" class="small" style="margin-top:6px">${t.reset}</button>` : ""}</div>`;
+  h += `</div><div class="row"><button data-a="" class="${c.c || c.a ? "" : "sel"}">${t.off}</button><button data-a="M" class="${c.a === "M" ? "sel" : ""}">${t.vac}</button><button data-a="X" class="${c.a === "X" ? "sel" : ""}">${t.sick}</button><button data-a="O" class="${c.a === "O" ? "sel" : ""}">${t.unpaid}</button><button data-a="N" class="${c.a === "N" ? "sel" : ""}">${t.noshow}</button></div>`;
+  if (wk) h += `<div class="fact">${t.fact}<br><input type="text" inputmode="numeric" maxlength="5" placeholder="09:00" id="fs" value="${c.s || c.ps}"> – <input type="text" inputmode="numeric" maxlength="5" placeholder="18:00" id="fe" value="${c.e || c.pe}"> ${c.s || c.e ? `<button id="fr" class="small" style="margin-top:6px">${t.reset}</button>` : ""}<div id="fx"></div></div>`;
   pop.innerHTML = h;
   pop.querySelectorAll("button[data-c]").forEach(b => b.onclick = () => { setCell(cur.id, cur.ds, makeCell(D.shifts.find(x => String(x.code) === b.dataset.c))); openPop(); });
   pop.querySelectorAll("button[data-a]").forEach(b => b.onclick = () => { setCell(cur.id, cur.ds, b.dataset.a ? { a: b.dataset.a } : null); openPop(); });
   const plan = () => ({ c: c.c, ps: c.ps, pe: c.pe, b: c.b || 0 });
-  const upd = () => { const s = $("fs").value, e = $("fe").value, n = plan(); if (isTime(s) && s !== c.ps) n.s = s; if (isTime(e) && e !== c.pe) n.e = e; setCell(cur.id, cur.ds, n); openPop(); };
-  if ($("fs")) { $("fs").onchange = upd; $("fe").onchange = upd; }
+  const upd = from => { const s = parseTime($("fs").value), e = parseTime($("fe").value), n = plan(); if (!s || !e) { $("fx").textContent = t.e.timeFmt; const el = $(s ? "fe" : "fs"); el.focus(); el.select(); return; }
+    if (s !== c.ps) n.s = s; if (e !== c.pe) n.e = e; setCell(cur.id, cur.ds, n); openPop(); if (from === "fs" && $("fe")) { $("fe").focus(); $("fe").select(); } };
+  if ($("fs")) for (const id of ["fs", "fe"]) { $(id).onchange = () => upd(id); $(id).onfocus = () => $(id).select(); }
   if ($("fr")) $("fr").onclick = () => { setCell(cur.id, cur.ds, plan()); openPop(); };
   placePop(td);
 }
@@ -786,12 +824,13 @@ const dm = a => (a || []).map(x => `${+x.slice(3)}.${x.slice(0, 2)}`).join(", ")
 function settingsHtml() {
   const t = L(), inp = (k, v, w, type) => `<input data-k="${k}" type="${type || "text"}" value="${esc(v)}" style="width:${w}px">`;
   const del = key => `<button class="small" data-del="${key}">${t.sDel}</button>`;
+  const tm = (k, v) => `<input data-k="${k}" type="text" inputmode="numeric" maxlength="5" placeholder="09:00" value="${esc(v)}" style="width:70px;text-align:center">`;   // время пишется руками, всегда 24 часа
   let h = `<div class="card note">${t.sAuto}</div><div class="card set"><h2>${t.sGeneral}</h2><table><tr><td>${t.sOrg}</td><td>${inp("g.org", D.org, 220)}</td></tr>
     <tr><td>${t.sPeriod}</td><td><select data-k="g.period">${PERIODS.map(v => `<option value="${v}"${+D.period === v ? " selected" : ""}>${t["sP" + v]}</option>`).join("")}</select></td></tr>
     <tr><td>${t.sMinRest}</td><td>${inp("g.minRest", D.minRest, 70, "number")}</td></tr><tr><td>${t.sMaxDay}</td><td>${inp("g.maxDay", D.maxDay, 70, "number")}</td></tr></table></div>`;
   h += `<div class="card set"><h2>${t.sShifts}</h2><p>${t.sShiftsP}</p><table><tr><th>${t.sCode}</th><th>${t.sStart}</th><th>${t.sEnd}</th><th>${t.sBrk}</th><th>${t.sHours}</th><th>${t.sNext}</th><th></th></tr>`;
   D.shifts.forEach((s, i) => { const wk = isTime(s.start) && isTime(s.end) ? work(makeCell(s)) : null, nx = wk ? wk.end + D.minRest - 24 : null;
-    h += `<tr><td>${inp(`h.${i}.code`, s.code, 54)}</td><td>${inp(`h.${i}.start`, s.start, 100, "time")}</td><td>${inp(`h.${i}.end`, s.end, 100, "time")}</td><td>${inp(`h.${i}.brk`, s.brk, 70, "number")}</td><td>${wk ? num(wk.hours) : ""}</td><td>${nx === null ? "" : nx <= 0 ? t.sAny : fmtT(nx)}</td><td>${del("h." + i)}</td></tr>`; });
+    h += `<tr><td>${inp(`h.${i}.code`, s.code, 54)}</td><td>${tm(`h.${i}.start`, s.start)}</td><td>${tm(`h.${i}.end`, s.end)}</td><td>${inp(`h.${i}.brk`, s.brk, 70, "number")}</td><td>${wk ? num(wk.hours) : ""}</td><td>${nx === null ? "" : nx <= 0 ? t.sAny : fmtT(nx)}</td><td>${del("h." + i)}</td></tr>`; });
   h += `</table><button data-add="h">${t.sAdd}</button></div>`;
   h += `<div class="card set"><h2>${t.sOutlets}</h2><table><tr><th>${t.sOName}</th><th>${t.sOMin}</th><th></th></tr>`;
   D.outlets.forEach((o, i) => { h += `<tr><td>${inp(`o.${i}.name`, o.name, 220)}</td><td>${inp(`o.${i}.min`, o.min || 0, 70, "number")}</td><td>${del("o." + i)}</td></tr>`; });
@@ -819,8 +858,9 @@ function settingsHtml() {
 function bindSettings() {
   const body = $("body"), t = L(), fail = code => { msgOk = false; setMsg = typeof code === "string" && t.e[code] ? t.e[code] : code; render(); window.scrollTo(0, 0); };
   body.querySelectorAll("[data-k]").forEach(el => el.onchange = () => {
-    const [kind, i, f] = el.dataset.k.split("."), raw = el.value.trim(), v = el.type === "checkbox" ? el.checked : el.type === "number" ? (raw === "" ? "" : Number(raw)) : raw;
-    let err = null, cal = null;
+    const [kind, i, f] = el.dataset.k.split("."), raw = el.value.trim(), v0 = el.type === "checkbox" ? el.checked : el.type === "number" ? (raw === "" ? "" : Number(raw)) : raw;
+    let err = null, cal = null, v = v0;
+    if (kind === "h" && (f === "start" || f === "end")) { v = parseTime(v0); if (!v) return fail("timeFmt"); }
     if (kind === "g") err = checkGeneral(i, v);
     else if (kind === "h") err = checkShift(D, +i, f, v);
     else if (kind === "o") err = checkOutlet(D, +i, f, v);
@@ -888,9 +928,9 @@ document.addEventListener("keydown", e => {
   if (sh && many) { closePop(); setCells(rangeCells(box, makeCell(sh))); }
   else if (sh && setCell(cur.id, cur.ds, makeCell(sh))) move(0, 1);
 });
-const go = by => { let m = ui.month + by, y = ui.year; if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; } ui.month = m; ui.year = y; cur = null; sel = null; closePop(); $("ask").style.display = "none"; render(); };
+const go = by => { let m = ui.month + (ui.view === "bal" ? 0 : by), y = ui.year + (ui.view === "bal" ? by : 0); if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; } ui.month = m; ui.year = y; cur = null; sel = null; closePop(); $("ask").style.display = "none"; render(); };
 $("prev").onclick = () => go(-1); $("next").onclick = () => go(1);
-for (const v of ["plan", "hours", "pay", "set", "help"]) $("v" + v).onclick = () => { ui.view = v; setMsg = ""; sel = null; closePop(); $("ask").style.display = "none"; render(); };
+for (const v of ["plan", "hours", "pay", "bal", "set", "help"]) $("v" + v).onclick = () => { ui.view = v; setMsg = ""; sel = null; closePop(); $("ask").style.display = "none"; render(); };
 $("lang").onclick = () => { ui.lang = ui.lang === "az" ? "ru" : "az"; try { localStorage.setItem(LKEY, ui.lang); } catch (e) {} closePop(); $("ask").style.display = "none"; render(); };
 $("lock").onclick = () => {
   const t = L(), { year: y, month: m } = ui, mn = `${t.months[m - 1].toLowerCase()} ${y}`, was = closedNow(), n = was ? 0 : problems().filter(p => p.ds).length; closePop();
@@ -902,7 +942,7 @@ $("lock").onclick = () => {
   if (D.lock) askCode(q, run); else ask(q, () => run(null));
 };
 $("undo").onclick = undo; $("fopen").onclick = fileOpen; $("fnew").onclick = fileNew; $("copy").onclick = backup; $("print").onclick = () => window.print();
-$("csv").onclick = () => { const rows = ui.view === "pay" ? payRows() : tabelRows(); download(`${ui.view === "pay" ? "emekhaqqi" : "tabel"}-${ui.year}-${pad(ui.month)}.csv`, "\ufeff" + rows.map(r => r.map(x => `"${String(x).replace(/"/g, '""')}"`).join(";")).join("\r\n"), "text/csv"); };
+$("csv").onclick = () => { const rows = ui.view === "bal" ? balRows() : ui.view === "pay" ? payRows() : tabelRows(); download(ui.view === "bal" ? `balans-${ui.year}.csv` : `${ui.view === "pay" ? "emekhaqqi" : "tabel"}-${ui.year}-${pad(ui.month)}.csv`, "\ufeff" + rows.map(r => r.map(x => `"${String(x).replace(/"/g, '""')}"`).join(";")).join("\r\n"), "text/csv"); };
 window.addEventListener("beforeunload", () => { if (saveTimer) writeFile(); });
 render();
 </script>

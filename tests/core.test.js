@@ -93,7 +93,7 @@ test("проверки ввода: дубликаты, пустые значен
 test("файл данных: перевод с версии 1 и отказ от испорченного", () => {
   const v1 = { app: "old-shift-app", D: { org: "X", period: 3, minRest: 12, maxDay: 12, outlets: [{ name: "A", min: 0 }], shifts: [{ code: "1", start: "07:00", end: "15:30", brk: 30 }],
     staff: [{ id: 6, name: "W", pos: "", outlet: "A" }], cells: { "6|2026-10-01": { c: "1" }, "6|2026-10-02": { c: "M" }, "6|2026-10-03": { c: "1", e: "17:00" }, "6|2026-10-04": { c: "zz" } }, cal: {} } };
-  const D = c.migrate(v1); assert.strictEqual(D.v, 3); assert.deepStrictEqual(c.validate(D), []);
+  const D = c.migrate(v1); assert.strictEqual(D.v, 4); assert.deepStrictEqual(c.validate(D), []);
   assert.deepStrictEqual(D.cells["6|2026-10-01"], { c: "1", ps: "07:00", pe: "15:30", b: 30 }); assert.deepStrictEqual(D.cells["6|2026-10-02"], { a: "M" }); assert.strictEqual(D.cells["6|2026-10-03"].e, "17:00"); assert.ok(!D.cells["6|2026-10-04"]);
   assert.strictEqual(c.migrate({ hello: 1 }), null); assert.strictEqual(c.migrate(null), null); assert.strictEqual(c.migrate(Object.assign(c.emptyData(), { v: 99 })), null);
   const bad = c.migrate(v1); bad.cells["99|2026-10-01"] = { a: "M" }; bad.cells["6|2026-13-01"] = { a: "M" }; bad.cells["6|2026-10-09"] = { c: "1", ps: "7", pe: "15:30" }; bad.staff.push(Object.assign({}, bad.staff[0]));
@@ -172,10 +172,10 @@ test("код проверяющего: возврат копии дня не т�
   assert.notDeepStrictEqual(c.validate(c.keepLocked(D, JSON.parse(JSON.stringify(old)))), []);                      // в копии нет работника закрытого месяца — экран откажет
   const plain = base(); assert.strictEqual(c.keepLocked(plain, JSON.parse(JSON.stringify(D))).lock, null);
 });
-test("файл данных: перевод с версии 2 на 3", () => {
+test("файл данных: перевод с версий 2 и 3", () => {
   const D0 = base(); put(D0, 1, "2026-11-09", "1"); c.closeMonth(D0, 2026, 11); const v2 = JSON.parse(JSON.stringify(D0)); v2.v = 2; delete v2.lock;
   const D = c.migrate({ app: "shift-planner", v: 2, D: v2 });
-  assert.strictEqual(D.v, 3); assert.strictEqual(D.lock, null); assert.deepStrictEqual(c.validate(D), []);
+  assert.strictEqual(D.v, 4); assert.strictEqual(D.lock, null); assert.deepStrictEqual(c.validate(D), []);
   assert.deepStrictEqual(D.cells, v2.cells); assert.deepStrictEqual(D.frozen, v2.frozen); assert.deepStrictEqual(D.staff, v2.staff);
   assert.strictEqual(c.openMonth(D, 2026, 11), true);
 });
@@ -184,4 +184,29 @@ test("список работников из Excel: столбцы, номера
   assert.deepStrictEqual(r.list, [{ name: "№", pos: "ФИО" }, { name: "Həsənova Aygün", pos: "Barista" }, { name: "Məmmədov Rauf", pos: "" }]);
   assert.deepStrictEqual(r.dup, ["ƏLİYEV maqsud", "həsənova aygün"]);
   assert.deepStrictEqual(c.parseStaff(D, " \n\t\n12\n"), { list: [], dup: [] });
+});
+
+test("время, набранное руками: 24 часа, без AM/PM", () => {
+  for (const [a, b] of [["9", "09:00"], ["09", "09:00"], ["9:30", "09:30"], ["9.30", "09:30"], ["9,30", "09:30"], ["9 30", "09:30"], ["930", "09:30"], ["0930", "09:30"], [" 18:05 ", "18:05"], ["23:59", "23:59"], ["0", "00:00"], ["2330", "23:30"]]) assert.strictEqual(c.parseTime(a), b, a);
+  for (const a of ["", "24", "24:00", "9:60", "9:3", "12345", "8 pm", "08:00 AM", "abc", "-1", null, undefined]) assert.strictEqual(c.parseTime(a), null, String(a));
+});
+test("неявка без причины: норму не уменьшает, считается отдельно", () => {
+  const D = base(), w = D.staff[0];
+  D.cells["1|2026-12-07"] = { a: "N" }; D.cells["1|2026-12-08"] = { a: "N" }; D.cells["1|2026-12-09"] = { a: "X" };
+  const s = c.monthStat(D, w, 2026, 12); assert.strictEqual(s.norm, 175 - 8); assert.strictEqual(s.miss, 2); assert.strictEqual(s.hours, 0); assert.strictEqual(s.days, 0);
+  assert.deepStrictEqual(c.validate(D), []); D.cells["1|2026-12-10"] = { a: "Z" }; assert.strictEqual(c.validate(D).length, 1); delete D.cells["1|2026-12-10"];
+  c.closeMonth(D, 2026, 12); assert.strictEqual(c.monthStat(D, w, 2026, 12).miss, 2);
+  const v3 = JSON.parse(JSON.stringify(D)); v3.v = 3; delete v3.cells["1|2026-12-07"]; delete v3.cells["1|2026-12-08"];        // файл версии 3 открывается без изменений
+  const M = c.migrate({ D: v3 }); assert.strictEqual(M.v, 4); assert.deepStrictEqual(M.cells, v3.cells); assert.deepStrictEqual(M.frozen, v3.frozen);
+  const v1 = { D: { shifts: [{ code: "N", start: "20:00", end: "08:00", brk: 60 }], staff: [{ id: 1, name: "W", outlet: "A" }], cells: { "1|2026-10-01": { c: "N" } }, cal: {} } };
+  assert.strictEqual(c.migrate(v1).cells["1|2026-10-01"].ps, "20:00");                                                     // в версии 1 «N» — код смены, а не неявка
+});
+
+test("баланс за год: часы и разница с нормой по месяцам, незаполненный месяц в итог не входит", () => {
+  const D = base(), w = D.staff[0]; put(D, 1, "2026-11-02", "1"); put(D, 1, "2026-12-01", "7"); put(D, 1, "2026-12-02", "7", { e: "23:59" });
+  const b = c.yearBalance(D, w, 2026), nov = c.monthStat(D, w, 2026, 11), dec = c.monthStat(D, w, 2026, 12);
+  assert.strictEqual(b.months.length, 12); assert.strictEqual(b.months[0].diff, null); assert.ok(b.months[0].norm > 0);
+  assert.strictEqual(b.months[10].hours, 8); assert.strictEqual(b.months[10].diff, c.r2(8 - nov.norm));
+  assert.strictEqual(b.months[11].hours, dec.hours); assert.strictEqual(b.hours, c.r2(8 + dec.hours)); assert.strictEqual(b.norm, c.r2(nov.norm + dec.norm)); assert.strictEqual(b.diff, c.r2(b.hours - b.norm));
+  c.closeMonth(D, 2026, 11); D.staff[0].rate = 0.5; assert.strictEqual(c.yearBalance(D, w, 2026).months[10].norm, nov.norm);   // закрытый месяц не пересчитывается
 });

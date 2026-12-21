@@ -14,6 +14,9 @@
     for (const [i, a, b] of [[0, "07:00", "15:30"], [1, "08:00", "16:30"], [2, "15:00", "23:30"]]) { q('[data-add="h"]').click(); set(`h.${i}.start`, a); set(`h.${i}.end`, b); set(`h.${i}.brk`, 30); }
     set("h.2.code", "7"); set("h.1.code", "7"); ok("дубликат кода смены отклонён", D.shifts[1].code === "2" && /таким кодом/.test($("notes").textContent));
     set("h.0.end", "23:00"); ok("смена длиннее 12 ч отклонена", D.shifts[0].end === "15:30");
+    ok("время смены — обычное поле для ввода руками, без AM/PM", q('[data-k="h.1.start"]').type === "text" && q('[data-k="h.1.start"]').value === "08:00");
+    set("h.1.start", "830"); const t830 = D.shifts[1].start; set("h.1.start", "8"); ok("время руками: «830» → 08:30, «8» → 08:00", t830 === "08:30" && D.shifts[1].start === "08:00");
+    set("h.1.start", "8 pm"); ok("неверное время отклонено с фразой", D.shifts[1].start === "08:00" && /24-часовом/.test($("notes").textContent));
     q('[data-add="w"]').click(); set("w.0.name", "Əliyev Maqsud"); q('[data-add="w"]').click(); set("w.1.name", "əliyev  maqsud");
     ok("дубликат работника отклонён", D.staff[1].name !== "əliyev  maqsud" && /уже есть в списке/.test($("notes").textContent));
     set("w.1.name", "Həsənova Aygün"); set("w.1.name", ""); ok("пустое имя отклонено", D.staff[1].name === "Həsənova Aygün");
@@ -28,8 +31,17 @@
     b1.click(); ok("красная ячейка и причина в списке", cell(2).classList.contains("bad") && /7,5/.test($("problems").textContent));
     $("undo").click(); ok("отмена", cell(2).textContent === "" && !/7,5/.test($("problems").textContent));
     cur = { id: w.id, ds: "2026-12-03" }; render(); document.dispatchEvent(new KeyboardEvent("keydown", { key: "2" })); ok("ввод с клавиатуры и переход вправо", cell(3).textContent === "2" && cur.ds === "2026-12-04");
-    cell(3).click(); $("fe").value = "19:00"; $("fe").onchange(); ok("фактическое время: 10,5 ч и метка", cell(3).classList.contains("fact") && monthStat(D, w, 2026, 12).hours === 18.5);
+    cell(3).click(); $("fe").value = "25"; $("fe").onchange(); ok("неверное фактическое время отклонено с фразой", !D.cells[w.id + "|2026-12-03"].e && /24-часовом/.test($("fx").textContent));
+    $("fe").value = "19"; $("fe").onchange(); ok("фактическое время: 10,5 ч и метка", cell(3).classList.contains("fact") && monthStat(D, w, 2026, 12).hours === 18.5);
     cell(7).click(); $("pop").querySelector('button[data-a="M"]').click(); ok("отпуск уменьшает норму", cell(7).classList.contains("abs") && monthStat(D, w, 2026, 12).norm === 167);
+    cell(8).click(); $("pop").querySelector('button[data-a="N"]').click(); ok("неявка: отметка в ячейке, норма не уменьшается, день виден в своде", cell(8).classList.contains("noshow") && cell(8).textContent === "НН" && monthStat(D, w, 2026, 12).norm === 167 && payRows()[1][payRows()[1].length - 1] === 1);
+    $("pop").querySelector('button[data-a=""]').click();
+    ui.view = "bal"; render(); const br = () => [...document.querySelectorAll("#balT tbody tr:not(.group)")], find = v => { $("balQ").value = v; $("balQ").oninput(); };
+    ok("номер версии программы виден в шапке", /^версия \d+\.\d+\.\d+$/.test($("ver").textContent));
+    ok("баланс за год: все работники, часы месяца и разница с нормой", $("mname").textContent === "2026" && br().length === 2 && br()[0].cells[12].textContent === "18,5−148,5" && br()[0].cells[11].textContent === "" && br()[0].cells[13].textContent === "18,5−148,5" && /норма 167, часы 18,5/.test(br()[0].cells[12].title));
+    find(" HƏSƏN"); ok("баланс: поиск по имени", br().length === 1 && /Həsənova/.test(br()[0].textContent));
+    find("zzz"); ok("баланс: никого не найдено", br().length === 0 && /Никого не найдено/.test($("balT").textContent)); find("");
+    $("next").click(); ok("баланс: стрелки листают годы", ui.year === 2027 && ui.month === 12 && $("mname").textContent === "2027" && br().length === 2 && br()[0].cells[12].textContent === ""); $("prev").click();
     ui.view = "set"; render(); const h0 = monthStat(D, w, 2026, 12).hours;
     set("h.2.start", "10:00"); set("h.2.end", "12:00"); ok("изменение времени смены не трогает поставленные", monthStat(D, w, 2026, 12).hours === h0 && D.cells["1|2026-12-01"].ps === "15:00");
     q('[data-del="h.2"]').click(); yes(); ok("удаление смены не трогает поставленные", D.shifts.length === 2 && monthStat(D, w, 2026, 12).hours === h0);
@@ -87,10 +99,13 @@
     lk("kod-22", "", "", "del"); ok("код убран", D.lock === null && note(/Код убран/));
     ui.view = "set"; render(); $("pasteW").value = "1\tHəsənova Aygün\tBarista\r\n2\təliyev  maqsud\tKassir\r\n\r\nMəmmədov Rauf"; $("pasteO").value = D.outlets[1].name; $("pasteB").click();
     ok("список из Excel: работники добавлены, дубликат пропущен и назван", D.staff.length === 3 && D.staff[1].name === "Həsənova Aygün" && D.staff[1].pos === "Barista" && D.staff[1].outlet === D.outlets[1].name && D.staff[2].id === 3 && note(/Добавлено работников: 2/) && note(/уже есть в списке: əliyev maqsud/));
+    window.scrollTo(0, 99999); q('[data-del="w.2"]').click(); const ar = $("ask").getBoundingClientRect(), hr = q("header").getBoundingClientRect();
+    ok("вопрос об удалении виден и при прокрученном вниз списке", window.scrollY > 0 && ar.height > 0 && ar.top >= hr.bottom - 1 && ar.bottom <= window.innerHeight);
+    yes(); ok("вставленный работник удаляется кнопкой «Удалить»", D.staff.length === 2); $("undo").click();
     $("undo").click(); ok("вставка списка отменяется одним шагом", D.staff.length === 1);
     $("pasteW").value = " \n"; $("pasteB").click(); ok("пустой список отклонён", D.staff.length === 1 && note(/Список пуст/));
     for (let i = 0; i < 40 && !(await idb("readonly", st => st.getAllKeys()) || []).length; i++) await new Promise(r => setTimeout(r, 50)); snaps = []; await loadSnaps(); ok("копия дня создана", snaps.length === 1);
-    ui.lang = "az"; for (const v of ["plan", "hours", "pay", "set", "help"]) { ui.view = v; render(); } ok("все экраны на азербайджанском без ошибок", $("err").style.display !== "block");
+    ui.lang = "az"; for (const v of ["plan", "hours", "pay", "bal", "set", "help"]) { ui.view = v; render(); } ok("все экраны на азербайджанском без ошибок", $("err").style.display !== "block");
     const keys = o => Object.keys(o).sort().join(); ok("переводы полные", keys(T.az) === keys(T.ru) && keys(T.az.e) === keys(T.ru.e));
   } catch (e) { R.push("FAIL исключение: " + e.message); }
   localStorage.clear(); try { indexedDB.deleteDatabase(APP); } catch (e) {}

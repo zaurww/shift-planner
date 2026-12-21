@@ -1,7 +1,7 @@
 "use strict";
 // Расчётное ядро: только чистые функции, без экрана и без хранения. Встраивается в программу сборкой и подключается тестами (Node).
 // Правила расчёта и их правовое основание — docs/calculation.md. Формат данных — docs/data-format.md.
-const VERSION = 3;
+const VERSION = 4;
 const pad = n => String(n).padStart(2, "0");
 const iso = (y, m, d) => `${y}-${pad(m)}-${pad(d)}`;
 const mdays = (y, m) => new Date(y, m, 0).getDate();
@@ -9,9 +9,14 @@ const r2 = x => Math.round(x * 100) / 100;
 const hm = s => { const [h, m] = s.split(":").map(Number); return h + m / 60; };
 const fmtT = h => { h = ((h % 24) + 24) % 24; let hh = Math.floor(h + 1e-9), mm = Math.round((h - hh) * 60); if (mm === 60) { hh = (hh + 1) % 24; mm = 0; } return `${pad(hh)}:${pad(mm)}`; };
 const isTime = s => typeof s === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
+function parseTime(v) {                  // время, набранное руками, в 24-часовом виде: «9», «9:30», «9.30», «930», «0930» → «09:30»; неверное → null
+  const m = /^(\d{1,2})(?:[:.,\- ](\d{2})|(\d{2}))?$/.exec(String(v == null ? "" : v).trim()); if (!m) return null;
+  const s = pad(m[1]) + ":" + (m[2] || m[3] || "00"); return isTime(s) ? s : null;
+}
 function isDate(s) { if (typeof s !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false; const [y, m, d] = s.split("-").map(Number); return m >= 1 && m <= 12 && d >= 1 && d <= mdays(y, m); }
 function addDays(ds, by) { const [y, m, d] = ds.split("-").map(Number); const t = new Date(y, m - 1, d + by); return iso(t.getFullYear(), t.getMonth() + 1, t.getDate()); }
-const ABS = ["M", "X", "O"];             // отпуск, больничный, без оплаты
+const ABS = ["M", "X", "O", "N"];        // отпуск, больничный, без оплаты, неявка без причины
+const ABS_NORM = ["M", "X", "O"];        // отсутствия, уменьшающие норму; неявка без причины норму не уменьшает (docs/calculation.md)
 const PERIODS = [1, 3, 6, 12];
 
 // ---------- календарь ----------
@@ -54,16 +59,17 @@ function violations(D, w, ds) {          // [{kind: "rest" | "long" | "minor"}]
 const mkey = (y, m) => `${y}-${pad(m)}`;
 const isClosed = (D, y, m) => !!(D.frozen && D.frozen[mkey(y, m)]);
 function monthStatLive(D, w, y, m) {     // часы, личная норма, ночные, праздничные за месяц — по текущим данным
-  let hours = 0, norm = 0, night = 0, hol = 0, days = 0;
+  let hours = 0, norm = 0, night = 0, hol = 0, days = 0, miss = 0;
   for (let d = 1; d <= mdays(y, m); d++) {
     const ds = iso(y, m, d), c = cellOf(D, w.id, ds);
-    if (inStaff(w, ds) && !(c && c.a)) norm += calNorm(D, ds, Number(w.week) || 40);
+    if (inStaff(w, ds) && !(c && ABS_NORM.includes(c.a))) norm += calNorm(D, ds, Number(w.week) || 40);
+    if (c && c.a === "N") miss++;
     const wk = work(c); if (!wk) continue;
     days++; hours += wk.hours; night += nightOf(wk);
     const span = wk.end - wk.start, today = Math.min(wk.end, 24) - wk.start, tomorrow = Math.max(0, wk.end - 24);
     if (span > 0) hol += wk.hours * ((isHoliday(D, ds) ? today : 0) + (isHoliday(D, addDays(ds, 1)) ? tomorrow : 0)) / span;
   }
-  return { hours: r2(hours), norm: r2(norm * (Number(w.rate) || 1)), night: r2(night), hol: r2(hol), days };
+  return { hours: r2(hours), norm: r2(norm * (Number(w.rate) || 1)), night: r2(night), hol: r2(hol), days, miss };
 }
 function monthStat(D, w, y, m) {         // закрытый месяц отдаёт зафиксированные итоги: их не меняют ни настройки, ни календарь
   const f = D.frozen && D.frozen[mkey(y, m)];
@@ -86,6 +92,11 @@ function periodStat(D, w, y, m) {        // учётный период, в ко
   let hours = 0, norm = 0, holOver = 0;
   for (const mm of periodMonths(D, m)) { const s = monthStat(D, w, y, mm); hours += s.hours; norm += s.norm; holOver += Math.min(s.hol, Math.max(0, s.hours - s.norm)); }
   return { hours: r2(hours), norm: r2(norm), rest: r2(norm - hours), holOver: r2(holOver) };
+}
+function yearBalance(D, w, y) {          // страница «Баланс»: по месяцам года — часы, норма и разница с нормой; месяц без единой смены и неявки ещё не заполнен и в итог не входит
+  const months = []; let hours = 0, norm = 0;
+  for (let m = 1; m <= 12; m++) { const s = monthStat(D, w, y, m), on = s.days > 0 || s.hours > 0 || s.miss > 0; months.push({ hours: s.hours, norm: s.norm, diff: on ? r2(s.hours - s.norm) : null }); if (on) { hours += s.hours; norm += s.norm; } }
+  return { months, hours: r2(hours), norm: r2(norm), diff: r2(hours - norm) };
 }
 function overtime(D, w, y, m) {          // сверхурочные к оплате: в последнем месяце периода или в месяце увольнения; иначе null
   const settle = w.leave ? w.leave.slice(0, 7) === mkey(y, m) : m % (Number(D.period) || 3) === 0;
@@ -251,12 +262,13 @@ function migrate(raw) {                  // принимает содержим�
     const cells = {};
     for (const [k, c] of Object.entries(D.cells)) {
       if (!c || c.c == null || c.c === "") continue;
-      if (ABS.includes(c.c)) { cells[k] = { a: c.c }; continue; }
+      if (ABS_NORM.includes(c.c)) { cells[k] = { a: c.c }; continue; }
       const sh = D.shifts.find(x => String(x.code).toLowerCase() === String(c.c).toLowerCase()); if (!sh) continue;
       const n = makeCell(sh); if (c.s) n.s = c.s; if (c.e) n.e = c.e; cells[k] = n;
     }
     D.cells = cells;
   }
+  // версия 3 → 4: добавлено отсутствие «N» (неявка без причины); прежние данные не меняются, номер повышен, чтобы старая программа такой файл не открывала
   // версия 2 → 3: добавлен код проверяющего (lock); в старых файлах его нет — подставляется «не задан» ниже, остальное без изменений
   const base = emptyData();
   for (const k of Object.keys(base)) if (D[k] == null) D[k] = base[k];
@@ -288,4 +300,4 @@ function validate(D) {                   // список нарушений це
   return e;
 }
 
-if (typeof module !== "undefined") module.exports = { parseStaff, planOf, repeatDays, copyMonth, sha256, hmac, checkCode, lockKey, codeKey, monthSig, verifyLock, setLock, keepLocked, VERSION, ABS, PERIODS, pad, iso, mdays, r2, hm, fmtT, isTime, isDate, addDays, dayType, isHoliday, calNorm, yearNorm, makeCell, work, cellOf, workOf, inStaff, nightOf, restBefore, violations, mkey, isClosed, monthStatLive, monthStat, closeMonth, openMonth, periodMonths, periodStat, overtime, normName, checkGeneral, checkShift, checkOutlet, checkWorker, parseDm, workerHasData, emptyData, migrate, validate };
+if (typeof module !== "undefined") module.exports = { yearBalance, ABS_NORM, parseTime, parseStaff, planOf, repeatDays, copyMonth, sha256, hmac, checkCode, lockKey, codeKey, monthSig, verifyLock, setLock, keepLocked, VERSION, ABS, PERIODS, pad, iso, mdays, r2, hm, fmtT, isTime, isDate, addDays, dayType, isHoliday, calNorm, yearNorm, makeCell, work, cellOf, workOf, inStaff, nightOf, restBefore, violations, mkey, isClosed, monthStatLive, monthStat, closeMonth, openMonth, periodMonths, periodStat, overtime, normName, checkGeneral, checkShift, checkOutlet, checkWorker, parseDm, workerHasData, emptyData, migrate, validate };
