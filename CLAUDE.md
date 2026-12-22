@@ -12,7 +12,7 @@ src/app.html         экран: разметка, стили, тексты AZ/R
 src/calendars.json   производственные календари по годам с контрольной нормой года
 build.py             сборка → dist/index.html (единственный файл, который получает пользователь)
 tests/               core.test.js (Node), ui.test.js (сценарий в браузере), run.py (запуск всего), fixtures/
-docs/                calculation.md, data-format.md, reliability.md, testing.md, user-guide.md
+docs/                accountant-guide.md, calculation.md, data-format.md, reliability.md, testing.md, user-guide.md
 VERSION              номер версии программы
 ```
 
