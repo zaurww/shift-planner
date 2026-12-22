@@ -63,7 +63,7 @@ test("защита прошлого: изменение смены в настр
 });
 test("закрытый месяц: итоги не меняются от ставки, календаря и дат", () => {
   const D = base(), w = D.staff[0]; put(D, 1, "2026-11-09", "1");
-  const before = c.monthStatLive(D, w, 2026, 11); c.closeMonth(D, 2026, 11); assert.ok(c.isClosed(D, 2026, 11));
+  const before = Object.assign(c.monthStatLive(D, w, 2026, 11), c.nightPayLive(D, w, 2026, 11)); c.closeMonth(D, 2026, 11); assert.ok(c.isClosed(D, 2026, 11));
   w.rate = 0.5; w.week = 36; D.cal[2026].hol = [];
   assert.deepStrictEqual(c.monthStat(D, w, 2026, 11), before);
   assert.notDeepStrictEqual(c.monthStatLive(D, w, 2026, 11), before);
@@ -294,4 +294,41 @@ test("файл данных: перевод с версии 4; смена с к�
   assert.strictEqual(D.v, 5); assert.deepStrictEqual(D.cells, D4.cells); assert.deepStrictEqual(D.staff, D4.staff); assert.deepStrictEqual(c.validate(D), []);
   const v1 = base(); v1.v = 1; delete v1.frozen; delete v1.lock; v1.shifts.push(Object.assign({}, v1.shifts[0], { code: "D", start: "09:00", end: "18:00" })); v1.cells = { "1|2026-10-05": { c: "D" }, "1|2026-10-06": { c: "M" } };
   const m = c.migrate(v1); assert.strictEqual(m.cells["1|2026-10-05"].ps, "09:00"); assert.strictEqual(m.cells["1|2026-10-05"].a, undefined); assert.deepStrictEqual(m.cells["1|2026-10-06"], { a: "M" });
+});
+
+test("доплата за ночь и многосменный режим: ночная и вечерняя смена, остальные — по ночным часам (постановление № 74)", () => {
+  const D = base(), w = D.staff[0], set = (...x) => { D.shifts = x.map(v => ({ code: v[0], start: v[1], end: v[2], brk: v[3] || 0 })); };
+  D.staff.push({ id: 2, name: "İkinci", pos: "", outlet: "A", hire: "", leave: "", rate: 1, week: 40, minor: false }, { id: 3, name: "Başqa nöqtə", pos: "", outlet: "B", hire: "", leave: "", rate: 1, week: 40, minor: false });
+  // три смены по 8 ч: 00–08 ночная (6 ч из 8 ночью), 16–00 перед ней — вечерняя, 08–16 — обычная
+  set(["A", "08:00", "16:00"], ["B", "16:00", "00:00"], ["C", "00:00", "08:00"]);
+  put(D, 1, "2026-10-05", "A"); put(D, 1, "2026-10-06", "B"); put(D, 1, "2026-10-07", "C"); put(D, 2, "2026-10-05", "C");
+  assert.deepStrictEqual(c.shiftRegime(D, "A", 2026, 10), { night: ["00:00-08:00"], eve: ["16:00-00:00"] });
+  assert.deepStrictEqual(c.nightPay(D, w, 2026, 10), { nsh: 8, eve: 8, nplain: 0 });           // вечерняя 16–00: 2 ночных часа отдельно не считаются — доплата идёт за все 8 ч
+  assert.strictEqual(c.monthStat(D, w, 2026, 10).night, 8);                                     // ночные часы в табеле — как раньше: 2 + 6
+  assert.deepStrictEqual(c.nightPay(D, D.staff[2], 2026, 10), { nsh: 0, eve: 0, nplain: 0 });
+  // ровно половина времени ночью (18:00–02:00) — уже ночная смена; смена перед ней — вечерняя при любых часах
+  const E = base(); E.shifts = [{ code: "A", start: "10:00", end: "18:00", brk: 0 }, { code: "B", start: "18:00", end: "02:00", brk: 0 }];
+  put(E, 1, "2026-10-05", "A"); put(E, 1, "2026-10-06", "B", { e: "03:00" });
+  assert.deepStrictEqual(c.shiftRegime(E, "A", 2026, 10), { night: ["18:00-02:00"], eve: ["10:00-18:00"] });
+  assert.deepStrictEqual(c.nightPay(E, E.staff[0], 2026, 10), { nsh: 9, eve: 8, nplain: 0 });   // смена определяется плановым временем, часы — фактические
+  // одна смена на точке — режим не многосменный: 20 % только за ночные часы
+  const F = base(); F.shifts = [{ code: "C", start: "22:00", end: "06:00", brk: 0 }]; put(F, 1, "2026-10-05", "C");
+  assert.deepStrictEqual(c.nightPay(F, F.staff[0], 2026, 10), { nsh: 0, eve: 0, nplain: 8 });
+  // смена длиннее 8 ч в многосменный режим не входит (п. 6 Разъяснения): у неё только ночные часы
+  const G = base(); put(G, 1, "2026-10-05", "1"); put(G, 1, "2026-10-06", "N"); put(G, 1, "2026-10-07", "7");
+  assert.deepStrictEqual(c.shiftRegime(G, "A", 2026, 10), { night: [], eve: [] });
+  assert.deepStrictEqual(c.nightPay(G, G.staff[0], 2026, 10), { nsh: 0, eve: 0, nplain: 9.5 }); // 20:00–08:00 — 8 ч, 15:00–23:30 — 1,5 ч
+  // перерыв в длину смены не входит: 15:00–23:30 с перерывом 30 мин — это 8 ч
+  assert.strictEqual(c.shiftRegime(Object.assign(G, { shifts: G.shifts.concat([{ code: "X", start: "23:00", end: "07:00", brk: 0 }]) }), "A", 2026, 10).night.length, 0);
+  put(G, 1, "2026-10-08", "X"); assert.deepStrictEqual(c.shiftRegime(G, "A", 2026, 10), { night: ["23:00-07:00"], eve: ["15:00-23:30"] });
+});
+test("доплата за ночь: закрытый месяц хранит часы; месяц, закрытый прежней версией, считается по ячейкам", () => {
+  const D = base(), w = D.staff[0]; D.shifts = [{ code: "B", start: "16:00", end: "00:00", brk: 0 }, { code: "C", start: "00:00", end: "08:00", brk: 0 }];
+  put(D, 1, "2026-10-05", "B"); put(D, 1, "2026-10-07", "C"); c.closeMonth(D, 2026, 10);
+  assert.deepStrictEqual(c.nightPay(D, w, 2026, 10), { nsh: 8, eve: 8, nplain: 0 }); assert.strictEqual(D.frozen["2026-10"]["1"].nsh, 8);
+  w.outlet = "B"; D.staff.push({ id: 2, name: "Yeni", pos: "", outlet: "B", hire: "", leave: "", rate: 1, week: 40, minor: false });
+  assert.deepStrictEqual(c.nightPay(D, w, 2026, 10), { nsh: 8, eve: 8, nplain: 0 });           // перевод на другую точку закрытый месяц не меняет
+  for (const k of ["nsh", "eve", "nplain"]) delete D.frozen["2026-10"]["1"][k]; w.outlet = "A";
+  assert.deepStrictEqual(c.nightPay(D, w, 2026, 10), { nsh: 8, eve: 8, nplain: 0 });           // старый файл: полей нет — расчёт по ячейкам месяца
+  assert.deepStrictEqual(c.validate(c.migrate({ D })), []);
 });

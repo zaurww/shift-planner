@@ -69,6 +69,7 @@
     D.staff[0].rate = 0.5; ok("месяц закрыт: итоги не зависят от ставки", JSON.stringify(monthStat(D, w, 2026, 12)) === frozen); D.staff[0].rate = 1;
     $("lock").click(); yes(); ok("месяц открыт снова", !isClosed(D, 2026, 12));
     ok("табель и свод", (ui.view = "hours", render(), tabelRows().length === 2) && payRows().length === 2);
+    ok("свод: ночные часы, вечерние и ночные смены — три столбца, строка той же длины, что заголовок", payRows()[0].length === payRows()[1].length && [5, 6, 7].every(i => /20|40/.test(payRows()[0][i]) && /^\d/.test(payRows()[1][i])) && (ui.view = "pay", render(), document.querySelectorAll("table.pay thead th").length === payRows()[0].length - 1));
     const saved = localStorage.getItem(KEY), keep = JSON.stringify(D);
     ok("копия в браузере читается обратно", JSON.stringify(parseWrapped(saved).D) === keep);
     ok("испорченный файл не загружается", loadText("{broken") === false && loadText(JSON.stringify({ D: { v: 2, cells: { "9|2026-01-01": { a: "M" } }, staff: [], shifts: [] } })) === false && loadText(JSON.stringify({ D: Object.assign(emptyData(), { v: 99 }) })) === false && JSON.stringify(D) === keep);

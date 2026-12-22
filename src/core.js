@@ -85,9 +85,38 @@ function monthStat(D, w, y, m) {         // закрытый месяц отда
   const f = D.frozen && D.frozen[mkey(y, m)];
   return f && f[w.id] ? f[w.id] : monthStatLive(D, w, y, m);
 }
+// ---------- доплата за ночь и за многосменный режим (ст. 166; постановление Кабинета Министров № 74 от 05.04.2001; Разъяснение Минтруда № 9-1, п. 4 и 6) ----------
+// Многосменный режим — на точке в этом месяце стоят две и более разные смены не длиннее 8 ч (без перерыва). Смена определяется плановым временем ячейки (ps, pe).
+// Ночная смена — не меньше половины её времени с 22:00 до 06:00; вечерняя — смена перед ночной по часу начала. Остальные смены — доплата только за ночные часы.
+const shiftKey = c => c.ps + "-" + c.pe;
+const planned = c => c && c.ps && c.pe ? work({ ps: c.ps, pe: c.pe, b: c.b }) : null;
+function shiftRegime(D, outlet, y, m) {  // {night: [ключи ночных смен], eve: [ключи вечерних смен]}; пусто — режим не многосменный или ночной смены нет
+  const all = new Map(), mk = mkey(y, m) + "-";
+  for (const w of D.staff) if (w.outlet === outlet) for (let d = 1; d <= mdays(y, m); d++) {
+    const c = cellOf(D, w.id, mk + pad(d)), p = planned(c);
+    if (p && p.hours <= 8 && !all.has(shiftKey(c))) all.set(shiftKey(c), p);
+  }
+  const list = [...all].sort((a, b) => a[1].start - b[1].start || a[1].end - b[1].end), night = [], eve = [];
+  if (list.length < 2) return { night, eve };
+  const isNight = p => nightOf(p) * 2 >= p.end - p.start;
+  list.forEach(([k, p], i) => { if (!isNight(p)) return; night.push(k); const prev = list[(i + list.length - 1) % list.length]; if (!isNight(prev[1]) && !eve.includes(prev[0])) eve.push(prev[0]); });
+  return { night, eve };
+}
+function nightPayLive(D, w, y, m, reg) { // часы к доплате за месяц: nsh — все часы ночных смен, eve — все часы вечерних смен, nplain — ночные часы остальных смен
+  reg = reg || shiftRegime(D, w.outlet, y, m); let nsh = 0, eve = 0, nplain = 0;
+  for (let d = 1; d <= mdays(y, m); d++) {
+    const c = cellOf(D, w.id, iso(y, m, d)), wk = work(c); if (!wk) continue;
+    if (reg.night.includes(shiftKey(c))) nsh += wk.hours; else if (reg.eve.includes(shiftKey(c))) eve += wk.hours; else nplain += nightOf(wk);
+  }
+  return { nsh: r2(nsh), eve: r2(eve), nplain: r2(nplain) };
+}
+function nightPay(D, w, y, m, reg) {     // закрытый месяц отдаёт зафиксированное; месяц, закрытый до появления этого расчёта, считается по его ячейкам
+  const f = D.frozen && D.frozen[mkey(y, m)], s = f && f[w.id];
+  return s && s.nsh != null ? { nsh: s.nsh, eve: s.eve, nplain: s.nplain } : nightPayLive(D, w, y, m, reg);
+}
 function closeMonth(D, y, m, key) {      // если задан код проверяющего — только с ключом этого кода; возвращает, выполнено ли
   if (!keyOk(D, key)) return false;
-  const f = {}, mk = mkey(y, m); for (const w of D.staff) f[w.id] = monthStatLive(D, w, y, m); D.frozen[mk] = f;
+  const f = {}, mk = mkey(y, m), regs = {}; for (const w of D.staff) f[w.id] = Object.assign(monthStatLive(D, w, y, m), nightPayLive(D, w, y, m, regs[w.outlet] || (regs[w.outlet] = shiftRegime(D, w.outlet, y, m)))); D.frozen[mk] = f;
   if (D.lock) { D.lock.months[mk] = monthSig(D, key, mk); D.lock.all = listSig(D, key); }
   return true;
 }
@@ -353,4 +382,4 @@ function validate(D) {                   // список нарушений це
   return e;
 }
 
-if (typeof module !== "undefined") module.exports = { minorNight, touchesHoliday, physKey, deducted, absKey, earliestStart, newerVersion, hasData, fromNewer, yearBalance, ABS_NORM, parseTime, parseDate, pasteStaff, STAFF_COLS, planOf, repeatDays, copyMonth, sha256, hmac, checkCode, lockKey, codeKey, monthSig, verifyLock, setLock, keepLocked, VERSION, ABS, PERIODS, pad, iso, mdays, r2, hm, fmtT, isTime, isDate, addDays, dayType, isHoliday, calNorm, yearNorm, makeCell, work, cellOf, workOf, inStaff, nightOf, restBefore, violations, mkey, isClosed, monthStatLive, monthStat, closeMonth, openMonth, periodMonths, periodStat, overtime, normName, checkGeneral, checkShift, checkOutlet, checkWorker, parseDm, workerHasData, emptyData, migrate, validate };
+if (typeof module !== "undefined") module.exports = { shiftRegime, nightPayLive, nightPay, minorNight, touchesHoliday, physKey, deducted, absKey, earliestStart, newerVersion, hasData, fromNewer, yearBalance, ABS_NORM, parseTime, parseDate, pasteStaff, STAFF_COLS, planOf, repeatDays, copyMonth, sha256, hmac, checkCode, lockKey, codeKey, monthSig, verifyLock, setLock, keepLocked, VERSION, ABS, PERIODS, pad, iso, mdays, r2, hm, fmtT, isTime, isDate, addDays, dayType, isHoliday, calNorm, yearNorm, makeCell, work, cellOf, workOf, inStaff, nightOf, restBefore, violations, mkey, isClosed, monthStatLive, monthStat, closeMonth, openMonth, periodMonths, periodStat, overtime, normName, checkGeneral, checkShift, checkOutlet, checkWorker, parseDm, workerHasData, emptyData, migrate, validate };
