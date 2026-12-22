@@ -332,3 +332,23 @@ test("доплата за ночь: закрытый месяц хранит ч�
   assert.deepStrictEqual(c.nightPay(D, w, 2026, 10), { nsh: 8, eve: 8, nplain: 0 });           // старый файл: полей нет — расчёт по ячейкам месяца
   assert.deepStrictEqual(c.validate(c.migrate({ D })), []);
 });
+
+test("свод для бухгалтера: норма для часовой ставки, часы оклада, дни отсутствий, итог в часовых ставках (ст. 149.3)", () => {
+  const D = base(), w = D.staff[0];
+  for (const d of [25, 26, 27]) D.cells["1|2026-11-" + d] = { a: "M" };                        // отпуск: среда–пятница, 24 ч по календарю
+  D.cells["1|2026-11-19"] = { a: "N" }; D.cells["1|2026-11-21"] = { a: "N" };                 // неявка в четверг (8 ч) и в субботу (0 ч по календарю)
+  D.cells["1|2026-11-12"] = { a: "O" }; D.cells["1|2026-11-13"] = { a: "X" }; D.cells["1|2026-11-16"] = { a: "D" };
+  let s = c.monthStat(D, w, 2026, 11);
+  assert.strictEqual(s.cal, 152); assert.strictEqual(s.norm, 152 - 24 - 24); assert.strictEqual(s.paid, 152 - 24 - 24 - 8);   // оклад делится на 152 при любых отсутствиях; неявка норму не уменьшает, но оклад за неё не начисляется
+  assert.deepStrictEqual(c.absDays(D, w, 2026, 11), { M: 3, X: 1, O: 1, D: 1, N: 2 });
+  w.rate = 0.5; s = c.monthStat(D, w, 2026, 11); assert.strictEqual(s.cal, 76); assert.strictEqual(s.paid, 48); w.rate = 1;
+  w.week = 36; assert.strictEqual(c.monthStat(D, w, 2026, 11).cal, c.r2(19 * 7.2)); w.week = 40;
+  const E = base(); E.staff[0].hire = "2026-11-16"; s = c.monthStat(E, E.staff[0], 2026, 11);   // принят посреди месяца: ставка та же, оклад — за свои дни
+  assert.strictEqual(s.cal, 152); assert.strictEqual(s.paid, 88); assert.strictEqual(s.paid, s.norm);
+  const F = base(); s = c.monthStat(F, F.staff[0], 2026, 11); assert.strictEqual(s.paid, s.cal);   // без отсутствий — полный оклад, сколько бы часов ни отработано
+  assert.strictEqual(c.payTotal({ hol: 16, hours: 152, norm: 128 }, { nplain: 2, eve: 8, nsh: 8 }, { pay: 10 }), 57.2);   // 0,4 + 1,6 + 3,2 + 16 × 2 + 10 × 2
+  assert.strictEqual(c.payTotal({ hol: 16, hours: 120, norm: 128 }, { nplain: 0, eve: 0, nsh: 0 }, null), 16);             // праздник в пределах нормы — одна ставка
+  // закрытый месяц хранит оба числа; месяц, закрытый прежней версией, считается по текущим данным
+  c.closeMonth(D, 2026, 11); w.rate = 0.5; assert.deepStrictEqual(c.payBase(D, w, 2026, 11), { cal: 152, paid: 96 });
+  delete D.frozen["2026-11"]["1"].cal; delete D.frozen["2026-11"]["1"].paid; assert.deepStrictEqual(c.payBase(D, w, 2026, 11), { cal: 76, paid: 48 });
+});

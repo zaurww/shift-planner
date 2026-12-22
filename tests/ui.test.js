@@ -43,7 +43,7 @@
     cell(3).click(); $("fe").value = "25"; $("fe").onchange(); ok("неверное фактическое время отклонено с фразой", !D.cells[w.id + "|2026-12-03"].e && /24-часовом/.test($("fx").textContent));
     $("fe").value = "19"; $("fe").onchange(); ok("фактическое время: 10,5 ч и метка", cell(3).classList.contains("fact") && monthStat(D, w, 2026, 12).hours === 18.5);
     cell(7).click(); $("pop").querySelector('button[data-a="M"]').click(); ok("отпуск уменьшает норму", cell(7).classList.contains("abs") && monthStat(D, w, 2026, 12).norm === 167);
-    cell(8).click(); $("pop").querySelector('button[data-a="N"]').click(); ok("неявка: отметка в ячейке, норма не уменьшается, день виден в своде", cell(8).classList.contains("noshow") && cell(8).textContent === "НН" && monthStat(D, w, 2026, 12).norm === 167 && payRows()[1][payRows()[1].length - 1] === 1);
+    cell(8).click(); $("pop").querySelector('button[data-a="N"]').click(); ok("неявка: отметка в ячейке, норма не уменьшается, день виден в своде", cell(8).classList.contains("noshow") && cell(8).textContent === "НН" && monthStat(D, w, 2026, 12).norm === 167 && payRows()[1][15] === 1);
     $("pop").querySelector('button[data-a=""]').click();
     ui.view = "bal"; render(); const br = () => [...document.querySelectorAll("#balT tbody tr:not(.group)")], find = v => { $("balQ").value = v; $("balQ").oninput(); };
     ok("номер версии программы виден в шапке", /^версия \d+\.\d+\.\d+$/.test($("ver").textContent));
@@ -69,7 +69,8 @@
     D.staff[0].rate = 0.5; ok("месяц закрыт: итоги не зависят от ставки", JSON.stringify(monthStat(D, w, 2026, 12)) === frozen); D.staff[0].rate = 1;
     $("lock").click(); yes(); ok("месяц открыт снова", !isClosed(D, 2026, 12));
     ok("табель и свод", (ui.view = "hours", render(), tabelRows().length === 2) && payRows().length === 2);
-    ok("свод: ночные часы, вечерние и ночные смены — три столбца, строка той же длины, что заголовок", payRows()[0].length === payRows()[1].length && [5, 6, 7].every(i => /20|40/.test(payRows()[0][i]) && /^\d/.test(payRows()[1][i])) && (ui.view = "pay", render(), document.querySelectorAll("table.pay thead th").length === payRows()[0].length - 1));
+    ok("свод: норма для часовой ставки и часы оклада — первые два столбца, пояснение называет оба", (() => { const r = payRows(), s = monthStat(D, D.staff.find(visible), 2026, 12); ui.view = "pay"; render(); const ok = r[0].length === 19 && r[1][2] === num(s.cal) && r[1][3] === num(s.paid) && $("hint").textContent.includes(r[0][2]) && $("hint").textContent.includes("149.3"); ui.view = "hours"; render(); return ok; })());
+    ok("свод: ночные часы, вечерние и ночные смены — три столбца, строка той же длины, что заголовок", payRows()[0].length === payRows()[1].length && [4, 5, 6].every(i => /0,[24]/.test(payRows()[0][i]) && /^\d/.test(payRows()[1][i])) && (ui.view = "pay", render(), document.querySelectorAll("table.pay thead th").length === payRows()[0].length - 1));
     const saved = localStorage.getItem(KEY), keep = JSON.stringify(D);
     ok("копия в браузере читается обратно", JSON.stringify(parseWrapped(saved).D) === keep);
     ok("испорченный файл не загружается", loadText("{broken") === false && loadText(JSON.stringify({ D: { v: 2, cells: { "9|2026-01-01": { a: "M" } }, staff: [], shifts: [] } })) === false && loadText(JSON.stringify({ D: Object.assign(emptyData(), { v: 99 }) })) === false && JSON.stringify(D) === keep);

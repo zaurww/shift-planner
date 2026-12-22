@@ -69,9 +69,10 @@ function violations(D, w, ds) {          // [{kind: "rest" | "long" | "minor" | 
 const mkey = (y, m) => `${y}-${pad(m)}`;
 const isClosed = (D, y, m) => !!(D.frozen && D.frozen[mkey(y, m)]);
 function monthStatLive(D, w, y, m) {     // часы, личная норма, ночные, праздничные за месяц — по текущим данным
-  let hours = 0, norm = 0, night = 0, hol = 0, days = 0, miss = 0;
+  let hours = 0, norm = 0, night = 0, hol = 0, days = 0, miss = 0, cal = 0, paid = 0;
   for (let d = 1; d <= mdays(y, m); d++) {
-    const ds = iso(y, m, d), c = cellOf(D, w.id, ds);
+    const ds = iso(y, m, d), c = cellOf(D, w.id, ds), dn = calNorm(D, ds, Number(w.week) || 40);
+    cal += dn; if (inStaff(w, ds) && !(c && ABS.includes(c.a))) paid += dn;   // cal — норма месяца по календарю (на неё делится оклад, ст. 149.3); paid — часы, за которые начисляется оклад: без дней вне штата и всех отсутствий, включая неявку
     if (inStaff(w, ds) && !(c && ABS_NORM.includes(c.a))) norm += calNorm(D, ds, Number(w.week) || 40);
     if (c && c.a === "N") miss++;
     const wk = work(c); if (!wk) continue;
@@ -79,7 +80,8 @@ function monthStatLive(D, w, y, m) {     // часы, личная норма, �
     const span = wk.end - wk.start, today = Math.min(wk.end, 24) - wk.start, tomorrow = Math.max(0, wk.end - 24);
     if (span > 0) hol += wk.hours * ((isHoliday(D, ds) ? today : 0) + (isHoliday(D, addDays(ds, 1)) ? tomorrow : 0)) / span;
   }
-  return { hours: r2(hours), norm: r2(norm * (Number(w.rate) || 1)), night: r2(night), hol: r2(hol), days, miss };
+  const rate = Number(w.rate) || 1;
+  return { hours: r2(hours), norm: r2(norm * rate), night: r2(night), hol: r2(hol), days, miss, cal: r2(cal * rate), paid: r2(paid * rate) };
 }
 function monthStat(D, w, y, m) {         // закрытый месяц отдаёт зафиксированные итоги: их не меняют ни настройки, ни календарь
   const f = D.frozen && D.frozen[mkey(y, m)];
@@ -113,6 +115,19 @@ function nightPayLive(D, w, y, m, reg) { // часы к доплате за ме
 function nightPay(D, w, y, m, reg) {     // закрытый месяц отдаёт зафиксированное; месяц, закрытый до появления этого расчёта, считается по его ячейкам
   const f = D.frozen && D.frozen[mkey(y, m)], s = f && f[w.id];
   return s && s.nsh != null ? { nsh: s.nsh, eve: s.eve, nplain: s.nplain } : nightPayLive(D, w, y, m, reg);
+}
+function payBase(D, w, y, m) {          // {cal, paid} для свода; месяц, закрытый до появления этих чисел, считается по текущим данным
+  const s = monthStat(D, w, y, m); if (s.cal != null) return { cal: s.cal, paid: s.paid };
+  const l = monthStatLive(D, w, y, m); return { cal: l.cal, paid: l.paid };
+}
+function absDays(D, w, y, m) {           // дни отсутствий за месяц по видам — по ячейкам графика
+  const n = {}; for (const a of ABS) n[a] = 0;
+  for (let d = 1; d <= mdays(y, m); d++) { const c = cellOf(D, w.id, iso(y, m, d)); if (c && ABS.includes(c.a)) n[c.a]++; }
+  return n;
+}
+function payTotal(s, np, ot) {           // всё, что начисляется сверх оклада, в часовых ставках — по наименьшим размерам закона (ст. 164.1, 165.1, 166; постановление № 74)
+  const over = Math.min(s.hol, Math.max(0, s.hours - s.norm));
+  return r2(0.2 * np.nplain + 0.2 * np.eve + 0.4 * np.nsh + (s.hol - over) + 2 * over + 2 * (ot ? ot.pay : 0));
 }
 function closeMonth(D, y, m, key) {      // если задан код проверяющего — только с ключом этого кода; возвращает, выполнено ли
   if (!keyOk(D, key)) return false;
@@ -382,4 +397,4 @@ function validate(D) {                   // список нарушений це
   return e;
 }
 
-if (typeof module !== "undefined") module.exports = { shiftRegime, nightPayLive, nightPay, minorNight, touchesHoliday, physKey, deducted, absKey, earliestStart, newerVersion, hasData, fromNewer, yearBalance, ABS_NORM, parseTime, parseDate, pasteStaff, STAFF_COLS, planOf, repeatDays, copyMonth, sha256, hmac, checkCode, lockKey, codeKey, monthSig, verifyLock, setLock, keepLocked, VERSION, ABS, PERIODS, pad, iso, mdays, r2, hm, fmtT, isTime, isDate, addDays, dayType, isHoliday, calNorm, yearNorm, makeCell, work, cellOf, workOf, inStaff, nightOf, restBefore, violations, mkey, isClosed, monthStatLive, monthStat, closeMonth, openMonth, periodMonths, periodStat, overtime, normName, checkGeneral, checkShift, checkOutlet, checkWorker, parseDm, workerHasData, emptyData, migrate, validate };
+if (typeof module !== "undefined") module.exports = { payBase, absDays, payTotal, shiftRegime, nightPayLive, nightPay, minorNight, touchesHoliday, physKey, deducted, absKey, earliestStart, newerVersion, hasData, fromNewer, yearBalance, ABS_NORM, parseTime, parseDate, pasteStaff, STAFF_COLS, planOf, repeatDays, copyMonth, sha256, hmac, checkCode, lockKey, codeKey, monthSig, verifyLock, setLock, keepLocked, VERSION, ABS, PERIODS, pad, iso, mdays, r2, hm, fmtT, isTime, isDate, addDays, dayType, isHoliday, calNorm, yearNorm, makeCell, work, cellOf, workOf, inStaff, nightOf, restBefore, violations, mkey, isClosed, monthStatLive, monthStat, closeMonth, openMonth, periodMonths, periodStat, overtime, normName, checkGeneral, checkShift, checkOutlet, checkWorker, parseDm, workerHasData, emptyData, migrate, validate };
