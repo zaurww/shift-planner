@@ -352,3 +352,16 @@ test("свод для бухгалтера: норма для часовой с�
   c.closeMonth(D, 2026, 11); w.rate = 0.5; assert.deepStrictEqual(c.payBase(D, w, 2026, 11), { cal: 152, paid: 96 });
   delete D.frozen["2026-11"]["1"].cal; delete D.frozen["2026-11"]["1"].paid; assert.deepStrictEqual(c.payBase(D, w, 2026, 11), { cal: 76, paid: 48 });
 });
+
+test("демо-файл: открывается, без нарушений, числа случаев совпадают с docs/demo.md", () => {
+  const D = c.migrate(JSON.parse(fs.readFileSync(path.join(__dirname, "../dist/demo-2026.json"), "utf8"))), by = id => D.staff.find(w => w.id === id);
+  assert.deepStrictEqual(c.validate(D), []); assert.strictEqual(D.staff.length, 13); assert.strictEqual(D.period, 12);
+  const left = id => c.yearBalance(D, by(id), 2026).left, ot = id => c.overtime(D, by(id), 2026, 12);
+  assert.deepStrictEqual([1, 2, 3, 4, 5, 6, 8, 9].map(left), [2, 2, -54, 34, 2, 10, 1, 7]);
+  assert.strictEqual(ot(3).pay, 54); assert.strictEqual(ot(4).pay, 0);
+  assert.deepStrictEqual(ot(7), { over: 70, holOver: 64, pay: 6 });                             // праздничные, уже оплаченные вдвойне, из сверхурочных вычтены
+  assert.strictEqual(ot(10).pay, 21); assert.strictEqual(c.monthStat(D, by(10), 2026, 12).paid, 88);   // увольнение 15 декабря: расчёт в месяце увольнения
+  assert.strictEqual(c.yearBalance(D, by(5), 2026).ded.hours, 80); assert.strictEqual(c.monthStat(D, by(6), 2026, 10).paid, 168);   // неявка: оклад за 168 ч из 176
+  assert.deepStrictEqual(c.shiftRegime(D, "Mağaza 24 saat", 2026, 12), { night: ["00:00-08:00"], eve: ["16:00-00:00"] });
+  assert.deepStrictEqual([11, 12, 13].map(id => c.nightPay(D, by(id), 2026, 12)), [{ nsh: 0, eve: 0, nplain: 0 }, { nsh: 0, eve: 168, nplain: 0 }, { nsh: 168, eve: 0, nplain: 0 }]);
+});
