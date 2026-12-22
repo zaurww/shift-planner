@@ -122,7 +122,7 @@
 <div id="pop"></div>
 <script>
 window.onerror = function (m, s, l) { var e = document.getElementById("err"); e.style.display = "block"; e.textContent = "JSERR: " + m + " (" + l + ")"; };
-const BUILD = "1.8.0 (ed92be6d)";
+const BUILD = "1.8.1 (a63ceace)";
 const CALENDARS = {"2026": {"check": 1922, "hol": ["01-01", "01-02", "03-08", "03-20", "03-21", "03-22", "03-23", "03-24", "05-09", "05-27", "05-28", "06-15", "06-26", "11-08", "11-09", "12-31"], "mourn": ["01-20"], "off": ["03-09", "03-25", "03-26", "03-27", "03-30", "05-11", "05-29", "11-10"]}};
 "use strict";
 // Расчётное ядро: только чистые функции, без экрана и без хранения. Встраивается в программу сборкой и подключается тестами (Node).
@@ -466,6 +466,8 @@ function newerVersion(a, b) {            // номер версии програ
   for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0; }
   return false;
 }
+const UPD_EVERY = 3600000;               // проверка обновлений — не чаще раза в час
+const updateDue = (last, now) => !(Number(last) > 0) || now - last >= UPD_EVERY || now < last;   // пора ли спрашивать номер последней версии: ни разу не спрашивали, прошёл час или часы компьютера перевели назад
 const hasData = D => !!(D.staff.length || D.shifts.length || D.outlets.length || Object.keys(D.cells).length || Object.keys(D.frozen || {}).length || String(D.org || "").trim());   // в данных есть что терять
 function fromNewer(raw) {                // файл данных создан более новой программой, чем эта
   const d = raw && typeof raw === "object" ? (raw.D && typeof raw.D === "object" ? raw.D : raw) : null;
@@ -523,7 +525,7 @@ function validate(D) {                   // список нарушений це
   return e;
 }
 
-if (typeof module !== "undefined") module.exports = { payBase, absDays, payTotal, shiftRegime, nightPayLive, nightPay, minorNight, touchesHoliday, physKey, deducted, absKey, earliestStart, newerVersion, hasData, fromNewer, yearBalance, ABS_NORM, parseTime, parseDate, pasteStaff, STAFF_COLS, planOf, repeatDays, copyMonth, sha256, hmac, checkCode, lockKey, codeKey, monthSig, verifyLock, setLock, keepLocked, VERSION, ABS, PERIODS, pad, iso, mdays, r2, hm, fmtT, isTime, isDate, addDays, dayType, isHoliday, calNorm, yearNorm, makeCell, work, cellOf, workOf, inStaff, nightOf, restBefore, violations, mkey, isClosed, monthStatLive, monthStat, closeMonth, openMonth, periodMonths, periodStat, overtime, normName, checkGeneral, checkShift, checkOutlet, checkWorker, parseDm, workerHasData, emptyData, migrate, validate };
+if (typeof module !== "undefined") module.exports = { updateDue, UPD_EVERY, payBase, absDays, payTotal, shiftRegime, nightPayLive, nightPay, minorNight, touchesHoliday, physKey, deducted, absKey, earliestStart, newerVersion, hasData, fromNewer, yearBalance, ABS_NORM, parseTime, parseDate, pasteStaff, STAFF_COLS, planOf, repeatDays, copyMonth, sha256, hmac, checkCode, lockKey, codeKey, monthSig, verifyLock, setLock, keepLocked, VERSION, ABS, PERIODS, pad, iso, mdays, r2, hm, fmtT, isTime, isDate, addDays, dayType, isHoliday, calNorm, yearNorm, makeCell, work, cellOf, workOf, inStaff, nightOf, restBefore, violations, mkey, isClosed, monthStatLive, monthStat, closeMonth, openMonth, periodMonths, periodStat, overtime, normName, checkGeneral, checkShift, checkOutlet, checkWorker, parseDm, workerHasData, emptyData, migrate, validate };
 
 
 // ---------- тексты ----------
@@ -715,7 +717,7 @@ function loadFallback() { const i = document.createElement("input"); i.type = "f
 })();
 
 // ---------- проверка обновлений ----------
-// Единственный запрос программы в сеть: раз в день читается номер последней версии. Данные графика никуда не передаются; без интернета проверка молча пропускается.
+// Единственный запрос программы в сеть: при открытии и затем не чаще раза в час читается номер последней версии. Данные графика никуда не передаются; без интернета проверка молча пропускается.
 const UPD_URL = "https://zaurww.github.io/shift-planner/version.json", GET_URL = "https://github.com/zaurww/shift-planner/releases/latest/download/shift-planner.html", UKEY = "shift-planner-update";
 let updLatest = "";
 function showUpdate(latest) {
@@ -726,9 +728,9 @@ function showUpdate(latest) {
 }
 async function checkUpdate() {
   try {
-    const day = new Date().toISOString().slice(0, 10), s = JSON.parse(localStorage.getItem(UKEY) || "{}"); if (s.day === day) return showUpdate(s.latest);
+    const now = Date.now(), s = JSON.parse(localStorage.getItem(UKEY) || "{}"); if (!updateDue(s.at, now)) return showUpdate(s.latest);
     const v = String((await (await fetch(UPD_URL, { cache: "no-store" })).json()).version || ""); if (!/^\d+(\.\d+)*$/.test(v)) return;
-    localStorage.setItem(UKEY, JSON.stringify({ day, latest: v })); showUpdate(v);
+    localStorage.setItem(UKEY, JSON.stringify({ at: now, latest: v })); showUpdate(v);
   } catch (e) {}
 }
 
@@ -1108,7 +1110,7 @@ $("lock").onclick = () => {
 $("undo").onclick = undo; $("fopen").onclick = fileOpen; $("fnew").onclick = fileNew; $("copy").onclick = backup; $("print").onclick = () => window.print();
 $("csv").onclick = () => { const rows = ui.view === "bal" ? balRows() : ui.view === "pay" ? payRows() : tabelRows(); download(ui.view === "bal" ? `balans-${ui.year}.csv` : `${ui.view === "pay" ? "emekhaqqi" : "tabel"}-${ui.year}-${pad(ui.month)}.csv`, "\ufeff" + rows.map(r => r.map(x => `"${String(x).replace(/"/g, '""')}"`).join(";")).join("\r\n"), "text/csv"); };
 window.addEventListener("beforeunload", () => { if (saveTimer) writeFile(); });
-checkUpdate();
+checkUpdate(); setInterval(checkUpdate, UPD_EVERY);   // при открытии и дальше раз в час, пока программа открыта
 render();
 </script>
 </body>

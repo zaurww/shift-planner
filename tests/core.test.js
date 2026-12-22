@@ -365,3 +365,10 @@ test("демо-файл: открывается, без нарушений, чи
   assert.deepStrictEqual(c.shiftRegime(D, "Mağaza 24 saat", 2026, 12), { night: ["00:00-08:00"], eve: ["16:00-00:00"] });
   assert.deepStrictEqual([11, 12, 13].map(id => c.nightPay(D, by(id), 2026, 12)), [{ nsh: 0, eve: 0, nplain: 0 }, { nsh: 0, eve: 168, nplain: 0 }, { nsh: 168, eve: 0, nplain: 0 }]);
 });
+
+test("проверка обновлений: при первом запуске, затем не чаще раза в час", () => {
+  const t0 = Date.UTC(2026, 11, 22, 5, 0);
+  assert.strictEqual(c.updateDue(undefined, t0), true); assert.strictEqual(c.updateDue(0, t0), true);   // ни разу не проверяли, в том числе запись прежней версии программы (без времени)
+  assert.strictEqual(c.updateDue(t0, t0 + 59 * 60000), false); assert.strictEqual(c.updateDue(t0, t0 + 60 * 60000), true);
+  assert.strictEqual(c.updateDue(t0, t0 - 1), true);                                                    // часы компьютера перевели назад — не ждать вечно
+});

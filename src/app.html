@@ -315,7 +315,7 @@ function loadFallback() { const i = document.createElement("input"); i.type = "f
 })();
 
 // ---------- проверка обновлений ----------
-// Единственный запрос программы в сеть: раз в день читается номер последней версии. Данные графика никуда не передаются; без интернета проверка молча пропускается.
+// Единственный запрос программы в сеть: при открытии и затем не чаще раза в час читается номер последней версии. Данные графика никуда не передаются; без интернета проверка молча пропускается.
 const UPD_URL = "https://zaurww.github.io/shift-planner/version.json", GET_URL = "https://github.com/zaurww/shift-planner/releases/latest/download/shift-planner.html", UKEY = "shift-planner-update";
 let updLatest = "";
 function showUpdate(latest) {
@@ -326,9 +326,9 @@ function showUpdate(latest) {
 }
 async function checkUpdate() {
   try {
-    const day = new Date().toISOString().slice(0, 10), s = JSON.parse(localStorage.getItem(UKEY) || "{}"); if (s.day === day) return showUpdate(s.latest);
+    const now = Date.now(), s = JSON.parse(localStorage.getItem(UKEY) || "{}"); if (!updateDue(s.at, now)) return showUpdate(s.latest);
     const v = String((await (await fetch(UPD_URL, { cache: "no-store" })).json()).version || ""); if (!/^\d+(\.\d+)*$/.test(v)) return;
-    localStorage.setItem(UKEY, JSON.stringify({ day, latest: v })); showUpdate(v);
+    localStorage.setItem(UKEY, JSON.stringify({ at: now, latest: v })); showUpdate(v);
   } catch (e) {}
 }
 
@@ -708,7 +708,7 @@ $("lock").onclick = () => {
 $("undo").onclick = undo; $("fopen").onclick = fileOpen; $("fnew").onclick = fileNew; $("copy").onclick = backup; $("print").onclick = () => window.print();
 $("csv").onclick = () => { const rows = ui.view === "bal" ? balRows() : ui.view === "pay" ? payRows() : tabelRows(); download(ui.view === "bal" ? `balans-${ui.year}.csv` : `${ui.view === "pay" ? "emekhaqqi" : "tabel"}-${ui.year}-${pad(ui.month)}.csv`, "\ufeff" + rows.map(r => r.map(x => `"${String(x).replace(/"/g, '""')}"`).join(";")).join("\r\n"), "text/csv"); };
 window.addEventListener("beforeunload", () => { if (saveTimer) writeFile(); });
-checkUpdate();
+checkUpdate(); setInterval(checkUpdate, UPD_EVERY);   // при открытии и дальше раз в час, пока программа открыта
 render();
 </script>
 </body>
