@@ -61,7 +61,10 @@
     q('[data-del="o.0"]').click(); ok("точка с работниками не удаляется", D.outlets.length === 2);
     q('[data-del="w.1"]').click(); yes(); ok("пустой работник удаляется после подтверждения", D.staff.length === 1);
     set("c.2026.hol", "1.01, 45.01"); ok("неверная дата календаря отклонена", D.cal["2026"].hol.length === 16 && /не распознана/.test($("notes").textContent));
-    q('[data-add^="c."]').click(); set("c.2027.hol", "1.01, 2.01, 31.12"); ok("календарь 2027 добавлен", D.cal["2027"].hol.join() === "01-01,01-02,12-31");
+    ok("календарь 2027 встроен: даты на месте, норма 1922", D.cal["2027"].off.join() === "01-04,03-25,03-26,05-10,05-18,06-28" && /2027: норма года 1922 ч/.test($("body").textContent) && !q("p.norms.bad"));
+    set("c.2027.off", "25.03, 26.03, 10.05, 18.05, 28.06"); ok("календарь 2027 без перенесённого выходного: программа называет официальную цифру", /норма года 1930 ч.*официальная цифра 1922 ч/.test(q("p.norms.bad").textContent)); $("undo").click();
+    delete D.cal["2027"]; render(); q('[data-add^="c."]').click(); ok("«Добавить 2027 год» подставляет встроенные даты", D.cal["2027"].hol.length === 19 && D.cal["2027"].off[0] === "01-04"); $("undo").click(); D.cal["2027"] = calDefaults()["2027"]; render();
+    q('[data-add^="c."]').click(); set("c.2028.hol", "1.01, 2.01, 31.12"); ok("календарь 2028 добавлен пустым и заполняется руками", D.cal["2028"].hol.join() === "01-01,01-02,12-31");
     ui.view = "plan"; render(); $("lock").click(); yes();
     const frozen = JSON.stringify(monthStat(D, w, 2026, 12));
     ok("месяц закрыт: щелчок не открывает окно", isClosed(D, 2026, 12) && (cell(10).click(), $("pop").style.display !== "block") && /Месяц закрыт/.test($("notes").textContent));
@@ -141,7 +144,7 @@
     // ---- файл данных: заполненный файл нельзя молча затереть
     {
       const mine = JSON.stringify(D), mineStamp = stamp, full = wrap(), fake = text => { const f = { name: "test.json", text, writes: 0, getFile: async () => ({ text: async () => f.text, lastModified: f.writes }), createWritable: async () => ({ write: async x => { f.text = x; f.writes++; }, close: async () => {} }) }; return f; };
-      const reset = () => { clearTimeout(saveTimer); fh = null; fstate = "none"; lastMod = 0; };
+      const reset = () => { clearTimeout(saveTimer); saveTimer = null; fh = null; fstate = "none"; lastMod = 0; };
       let f = fake(full); D = fresh(); stamp = ""; await connect(f, "new");
       ok("«Создать файл данных» поверх заполненного файла из пустой программы: файл не затёрт, его данные загружены", f.writes === 0 && fstate === "ok" && JSON.stringify(D) === mine);
       reset(); f = fake(full); D = fresh(); D.org = "Другая"; stamp = "9999"; await connect(f, "new");
@@ -158,7 +161,14 @@
       reset(); const nv = JSON.parse(full); nv.v = 99; nv.D.v = 99; f = fake(JSON.stringify(nv)); D = JSON.parse(mine); await connect(f, "open"); const st1 = fstate; await connect(f, "new");
       ok("файл от более новой программы не читается и не перезаписывается, фраза объясняет", st1 === "newer" && fstate === "newer" && f.writes === 0 && fh === null && /более новой версией/.test($("fstat").textContent));
       reset(); f = fake(""); await connect(f, "new"); ok("новый пустой файл записывается сразу", f.writes === 1 && JSON.stringify(JSON.parse(f.text).D) === mine && fstate === "ok");
-      reset(); D = JSON.parse(mine); stamp = mineStamp; render();
+      { reset(); D = JSON.parse(mine); stamp = mineStamp; const old = fake(full); old.isSameEntry = async o => o === old; await connect(old, "open"); const w0 = old.writes, nf = fake(""), pick = window.showSaveFilePicker;
+        ui.view = "set"; render(); window.showSaveFilePicker = async () => old; $("tpl").click(); await new Promise(r => setTimeout(r, 50));
+        ok("файл для другой организации нельзя записать поверх нынешнего файла", old.writes === w0 && fh === old && JSON.stringify(D) === mine && /другое имя/.test($("notes").textContent));
+        window.showSaveFilePicker = async () => nf; $("tpl").click(); await new Promise(r => setTimeout(r, 50)); window.showSaveFilePicker = pick; const src = JSON.parse(mine);
+        ok("файл для другой организации: открыт новый файл без работников и графика, смены и календарь на месте, прежний файл не тронут", fh === nf && fstate === "ok" && nf.writes === 1 && old.writes === w0 && old.text === full && !D.staff.length && !Object.keys(D.cells).length && !Object.keys(D.frozen).length && D.lock === null && D.org === "" && JSON.stringify(D.shifts) === JSON.stringify(src.shifts) && JSON.stringify(D.cal) === JSON.stringify(src.cal) && undoStack.length === 0 && /Открыт новый файл/.test($("notes").textContent));
+        q('[data-add="w"]').click(); q('[data-del="w.0"]').click(); yes(); await new Promise(r => setTimeout(r, 400));
+        ok("в новом файле работник удаляется, запись идёт только в новый файл", !D.staff.length && nf.writes > 1 && old.writes === w0 && old.text === full); }
+      reset(); D = JSON.parse(mine); stamp = mineStamp; ui.view = "plan"; render();
     }
     ui.lang = "az"; for (const v of ["plan", "hours", "pay", "bal", "set", "help"]) { ui.view = v; render(); } ok("все экраны на азербайджанском без ошибок", $("err").style.display !== "block");
     const keys = o => Object.keys(o).sort().join(); ok("переводы полные", keys(T.az) === keys(T.ru) && keys(T.az.e) === keys(T.ru.e));

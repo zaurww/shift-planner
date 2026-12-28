@@ -159,7 +159,7 @@ const T = {
     pay: ["Saatlıq maaş üçün ayın norması", "Maaş bu qədər saata hesablanır", "Gecə saatları × 0,2", "Axşam növbəsinin saatları × 0,2", "Gecə növbəsinin saatları × 0,4", "Bayram saatları × 1", "Bayram saatları × 2", "İş vaxtından artıq iş × 2", "Maaşdan əlavə cəmi, saatlıq maaşla", "Məzuniyyət, gün", "Xəstəlik, gün", "Digər (orta əməkhaqqı ilə), gün", "Ödənişsiz, gün", "İşə gəlməmə, gün", "İşlənib, saat", "Dövrün norması", "Dövr üzrə saat"],
     payNote: "Saatlıq maaş = aylıq maaş ÷ «Saatlıq maaş üçün ayın norması» (ƏM 149.3). Ayın əməkhaqqı = saatlıq maaş × («Maaş bu qədər saata hesablanır» + «Maaşdan əlavə cəmi»). Başlıqlardakı əmsallar qanunla müəyyən edilmiş ən aşağı həddir (ƏM 164–166, Nazirlər Kabinetinin 74 nömrəli qərarı); müqavilədə daha yüksəkdirsə, sütunları ayrıca hesablayın. Məzuniyyət, xəstəlik və orta əməkhaqqı saxlanılan günlər ayrıca ödənilir; ödənişsiz və işə gəlməmə günləri üçün maaş hesablanmır — onlar artıq çıxılıb. İş vaxtından artıq iş yalnız uçot dövrünün son ayında və ya işdən çıxma ayında görünür.",
     tabelTitle: (o, mn, y) => `${o} — İş vaxtının uçotu tabeli: ${mn} ${y}-ci il`, planTitle: (o, mn, y) => `${o} — Növbə qrafiki: ${mn} ${y}-ci il`, sign: "Tərtib etdi: ____________________          Rəhbər: ____________________",
-    sGeneral: "Ümumi", sOrg: "Təşkilat", sPeriod: "Uçot dövrü", sP1: "ay", sP3: "rüb", sP6: "yarımil", sP12: "il", sMinRest: "Növbələr arasında ən az istirahət, saat", sMaxDay: "Gündəlik işin ən uzun müddəti, saat",
+    sGeneral: "Ümumi", sTpl: "Başqa təşkilat üçün fayl yarat", sTplP: "Başqa təşkilat üçün yeni məlumat faylı: eyni növbələr, iş yerləri, qaydalar və təqvim — işçilərsiz və qrafiksiz. Hazırkı fayl dəyişmir.", tplDone: n => `Yeni fayl açıldı: «${n}». Təşkilatın adını və işçiləri yazın. Əvvəlki fayl dəyişməyib.`, tplSaved: "Yeni fayl yükləmələr qovluğuna saxlanıldı. Onu «Məlumat faylını aç» düyməsi ilə açın.", tplSame: "Bu, hazırkı təşkilatın faylıdır — yeni fayl üçün başqa ad seçin.", sOrg: "Təşkilat", sPeriod: "Uçot dövrü", sP1: "ay", sP3: "rüb", sP6: "yarımil", sP12: "il", sMinRest: "Növbələr arasında ən az istirahət, saat", sMaxDay: "Gündəlik işin ən uzun müddəti, saat",
     sShifts: "Növbələr", sShiftsP: "Vaxtı dəyişsəniz, bu yalnız bundan sonra qoyulan növbələrə təsir edir: artıq qoyulmuş növbələr əvvəlki vaxtı ilə qalır.",
     sCode: "Kod", sStart: "Başlanğıc", sEnd: "Son", sBrk: "Fasilə, dəq", sHours: "İş saatı", sNext: "Növbəti gün ən tez", sAny: "istənilən vaxt",
     sOutlets: "İş yerləri", sOName: "Adı", sOMin: "Gündə ən azı neçə nəfər (0 — yoxlanılmır)",
@@ -206,7 +206,7 @@ const T = {
     pay: ["Норма месяца для часовой ставки", "Оклад начислить за, ч", "Ночные часы × 0,2", "Часы вечерних смен × 0,2", "Часы ночных смен × 0,4", "Праздничные часы × 1", "Праздничные часы × 2", "Сверхурочные × 2", "Итого сверх оклада, в часовых ставках", "Отпуск, дней", "Больничный, дней", "Другое (со средним заработком), дней", "Без оплаты, дней", "Неявка, дней", "Отработано, ч", "Норма периода", "Часов за период"],
     payNote: "Часовая ставка = оклад ÷ «Норма месяца для часовой ставки» (ст. 149.3 ТК). Зарплата за месяц = часовая ставка × («Оклад начислить за» + «Итого сверх оклада»). Множители в заголовках — наименьшие по закону (ст. 164–166 ТК, постановление Кабинета Министров № 74); если в договоре больше — считайте столбцы отдельно. Отпуск, больничный и дни со средним заработком оплачиваются отдельно; за дни без оплаты и неявки оклад не начисляется — они уже вычтены. Сверхурочные появляются только в последнем месяце учётного периода или в месяце увольнения.",
     tabelTitle: (o, mn, y) => `${o} — Табель учёта рабочего времени: ${mn} ${y} года`, planTitle: (o, mn, y) => `${o} — График смен: ${mn} ${y} года`, sign: "Составил: ____________________          Руководитель: ____________________",
-    sGeneral: "Общее", sOrg: "Организация", sPeriod: "Учётный период", sP1: "месяц", sP3: "квартал", sP6: "полугодие", sP12: "год", sMinRest: "Наименьший отдых между сменами, ч", sMaxDay: "Наибольшая работа за день, ч",
+    sGeneral: "Общее", sTpl: "Создать файл для другой организации", sTplP: "Новый файл данных для другой организации: те же смены, точки, правила и календарь — без работников и без графика. Нынешний файл не меняется.", tplDone: n => `Открыт новый файл «${n}». Впишите название организации и работников. Прежний файл не изменён.`, tplSaved: "Новый файл сохранён в папку загрузок. Откройте его кнопкой «Открыть файл данных».", tplSame: "Это файл нынешней организации — выберите для нового файла другое имя.", sOrg: "Организация", sPeriod: "Учётный период", sP1: "месяц", sP3: "квартал", sP6: "полугодие", sP12: "год", sMinRest: "Наименьший отдых между сменами, ч", sMaxDay: "Наибольшая работа за день, ч",
     sShifts: "Смены", sShiftsP: "Изменение времени действует только на смены, которые будут поставлены после него: уже поставленные остаются с прежним временем.",
     sCode: "Код", sStart: "Начало", sEnd: "Конец", sBrk: "Перерыв, мин", sHours: "Часов работы", sNext: "На следующий день не раньше", sAny: "в любое время",
     sOutlets: "Точки", sOName: "Название", sOMin: "Минимум человек в день (0 — не проверять)",
@@ -277,7 +277,7 @@ async function writeFile(force, sure) {  // sure — пользователь с
 function changed() {                     // после любого изменения данных
   stamp = new Date().toISOString();
   try { localStorage.setItem(KEY, wrap()); savedAt = `${pad(new Date().getHours())}:${pad(new Date().getMinutes())}`; } catch (e) { savedAt = ""; }
-  clearTimeout(saveTimer); saveTimer = setTimeout(writeFile, 300);
+  clearTimeout(saveTimer); saveTimer = setTimeout(() => { saveTimer = null; writeFile(); }, 300);
 }
 function mutate(fn, o) {                 // o: msg — фраза после изменения, ok — она не об ошибке, noUndo — действие с кодом проверяющего, отменить его нельзя
   o = o || {}; const before = JSON.stringify(D); snapshot(before); undoStack.push(before); if (undoStack.length > 60) undoStack.shift();
@@ -301,6 +301,17 @@ async function connect(handle, mode) {   // mode: "new" — записать т�
 const pickerOpts = { types: [{ description: "JSON", accept: { "application/json": [".json"] } }] };
 async function fileOpen() { if (!window.showOpenFilePicker) return loadFallback(); try { const [h] = await showOpenFilePicker(pickerOpts); if ((await h.requestPermission({ mode: "readwrite" })) === "granted") await connect(h, "open"); } catch (e) {} }
 async function fileNew() { if (!window.showSaveFilePicker) return backup(); try { const h = await showSaveFilePicker(Object.assign({ suggestedName: "novbe-qrafiki.json" }, pickerOpts)); lastMod = 0; await connect(h, "new"); } catch (e) {} }
+async function fileTemplate() {         // файл для другой организации; нынешний файл и его данные не меняются
+  const t = L(), text = JSON.stringify({ app: APP, v: VERSION, saved: new Date().toISOString(), D: blankCopy(D) }, null, 1), say = (m, good) => { setMsg = m; msgOk = good; render(); window.scrollTo(0, 0); };
+  if (!window.showSaveFilePicker) { download("novbe-qrafiki-yeni.json", text, "application/json"); return say(t.tplSaved, true); }
+  try {
+    const h = await showSaveFilePicker(Object.assign({ suggestedName: "novbe-qrafiki-yeni.json" }, pickerOpts));
+    if (fh && await fh.isSameEntry(h)) return say(t.tplSame, false);      // нынешний файл заготовкой не затирается
+    if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; await writeFile(); if (fh && fstate !== "ok") return renderHeader(); }   // несохранённое изменение уходит в прежний файл, а не в новый; не записалось — остаёмся в прежнем
+    const w = await h.createWritable(); await w.write(text); await w.close();
+    await connect(h, "open"); if (fstate === "ok") say(t.tplDone(h.name), true);
+  } catch (e) {}
+}
 async function fileRegrant() { try { if ((await fh.requestPermission({ mode: "readwrite" })) === "granted") await connect(fh, "resume"); } catch (e) {} }
 function download(name, text, type) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
 function backup() { download(`novbe-qrafiki-${new Date().toISOString().slice(0, 10)}.json`, wrap(), "application/json"); }
@@ -574,7 +585,7 @@ function settingsHtml() {
   const tm = (k, v) => `<input data-k="${k}" type="text" inputmode="numeric" maxlength="5" placeholder="09:00" value="${esc(v)}" style="width:70px;text-align:center">`;   // время пишется руками, всегда 24 часа
   let h = `<div class="card note">${t.sAuto}</div><div class="card set"><h2>${t.sGeneral}</h2><table><tr><td>${t.sOrg}</td><td>${inp("g.org", D.org, 220)}</td></tr>
     <tr><td>${t.sPeriod}</td><td><select data-k="g.period">${PERIODS.map(v => `<option value="${v}"${+D.period === v ? " selected" : ""}>${t["sP" + v]}</option>`).join("")}</select></td></tr>
-    <tr><td>${t.sMinRest}</td><td>${inp("g.minRest", D.minRest, 70, "number")}</td></tr><tr><td>${t.sMaxDay}</td><td>${inp("g.maxDay", D.maxDay, 70, "number")}</td></tr></table></div>`;
+    <tr><td>${t.sMinRest}</td><td>${inp("g.minRest", D.minRest, 70, "number")}</td></tr><tr><td>${t.sMaxDay}</td><td>${inp("g.maxDay", D.maxDay, 70, "number")}</td></tr></table><p>${t.sTplP}</p><button id="tpl">${t.sTpl}</button></div>`;
   h += `<div class="card set"><h2>${t.sShifts}</h2><p>${t.sShiftsP}</p><table><tr><th>${t.sCode}</th><th>${t.sStart}</th><th>${t.sEnd}</th><th>${t.sBrk}</th><th>${t.sHours}</th><th>${t.sNext}</th><th></th></tr>`;
   D.shifts.forEach((s, i) => { const wk = isTime(s.start) && isTime(s.end) ? work(makeCell(s)) : null, nx = wk ? wk.end + D.minRest - 24 : null;
     h += `<tr><td>${inp(`h.${i}.code`, s.code, 54)}</td><td>${tm(`h.${i}.start`, s.start)}</td><td>${tm(`h.${i}.end`, s.end)}</td><td>${inp(`h.${i}.brk`, s.brk, 70, "number")}</td><td>${wk ? num(wk.hours) : ""}</td><td>${nx === null ? "" : nx <= 0 ? t.sAny : fmtT(nx)}</td><td>${del("h." + i)}</td></tr>`; });
@@ -633,7 +644,7 @@ function bindSettings() {
     if (k === "h") { let n = 1; while (D.shifts.some(s => String(s.code) === String(n))) n++; D.shifts.push({ code: String(n), start: "09:00", end: "18:00", brk: 60 }); }
     else if (k === "o") D.outlets.push({ name: uniq(t.sOutlet, D.outlets.map(o => normName(o.name))), min: 0 });
     else if (k === "w") D.staff.push({ id: Math.max(0, ...D.staff.map(w => w.id)) + 1, name: uniq(t.worker, D.staff.map(w => normName(w.name))), pos: "", outlet: D.outlets[0].name, hire: "", leave: "", rate: 1, week: 40, minor: false });
-    else D.cal[k.slice(2)] = { hol: [], mourn: [], off: [] };
+    else D.cal[k.slice(2)] = calDefaults()[k.slice(2)] || { hol: [], mourn: [], off: [] };   // год, календарь которого есть в программе, добавляется уже с датами
   }));
   body.onpaste = ev => {                   // ячейки из Excel — прямо в таблицу работников, начиная с ячейки, где стоит курсор
     const el = ev.target.closest && ev.target.closest('[data-k^="w."]'); if (!el) return;
@@ -641,6 +652,7 @@ function bindSettings() {
     if (el.type === "text" && !/[\t\n]/.test(text.replace(/[\r\n]+$/, ""))) return;          // одно значение в текстовое поле — обычная вставка
     ev.preventDefault(); pasteWorkers(+i, f, text);
   };
+  if ($("tpl")) $("tpl").onclick = fileTemplate;
   body.querySelectorAll("[data-del]").forEach(b => b.onclick = () => {
     const [kind, i] = b.dataset.del.split("."), list = kind === "h" ? D.shifts : kind === "o" ? D.outlets : D.staff, item = list[+i];
     if (kind === "w" && workerHasData(D, item.id)) return fail("hasData");

@@ -8,10 +8,21 @@ const base = () => { const D = c.emptyData(); for (const [y, v] of Object.entrie
   D.staff = [{ id: 1, name: "Əliyev Maqsud", pos: "", outlet: "A", hire: "", leave: "", rate: 1, week: 40, minor: false }]; return D; };
 const put = (D, id, ds, code, extra) => { D.cells[id + "|" + ds] = Object.assign(c.makeCell(D.shifts.find(s => s.code === code)), extra || {}); };
 
+test("файл для другой организации: правила, смены, точки и календарь остаются; работников, графика, закрытых месяцев и кода нет; исходные данные не тронуты", () => {
+  const D = base(); D.org = "Первая"; D.period = 12; D.maxDay = 11; put(D, 1, "2026-10-01", "1"); c.closeMonth(D, 2026, 10); D.lock = { salt: "ab", check: "x", sig: {} };
+  const before = JSON.stringify(D), n = c.blankCopy(D);
+  assert.strictEqual(JSON.stringify(D), before); assert.deepStrictEqual(c.validate(n), []);
+  assert.deepStrictEqual([n.org, n.staff, n.cells, n.frozen, n.lock], ["", [], {}, {}, null]);
+  assert.deepStrictEqual([n.period, n.maxDay, n.minRest, n.shifts, n.outlets, n.cal], [12, 11, D.minRest, D.shifts, D.outlets, D.cal]);
+  n.shifts[0].start = "06:00"; n.cal["2026"].hol.push("12-30"); assert.strictEqual(JSON.stringify(D), before);   // копия не связана с исходными данными
+});
 test("календари: норма года совпадает с официальной цифрой", () => {
   const D = base();
   for (const [y, v] of Object.entries(CAL)) assert.strictEqual(c.yearNorm(D, +y).reduce((a, b) => a + b, 0), v.check, "год " + y);
   assert.deepStrictEqual(c.yearNorm(D, 2026), [151, 160, 111, 176, 134, 159, 184, 168, 176, 176, 152, 175]);
+  assert.deepStrictEqual(c.yearNorm(D, 2027), [143, 160, 119, 176, 135, 158, 176, 176, 176, 168, 160, 175]);
+  let days = 0; for (let m = 1; m <= 12; m++) for (let d = 1; d <= c.mdays(2027, m); d++) if (c.dayType(D, c.iso(2027, m, d)) === "R") days++;
+  assert.strictEqual(days, 241);         // рабочих дней в 2027 году по решению Коллегии
 });
 test("сверка с Excel-моделью: симуляция I квартала 2026", () => {
   const fx = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/q1_2026.json"), "utf8")), D = c.migrate(fx.D), skip = new Set(fx.skipped.map(k => +k.split("|")[0]));

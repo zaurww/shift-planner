@@ -351,6 +351,10 @@ const workerHasData = (D, id) => Object.keys(D.cells).some(k => k.startsWith(id 
 
 // ---------- загрузка: приведение к текущей версии и проверка целостности ----------
 function emptyData() { return { v: VERSION, org: "", period: 3, minRest: 12, maxDay: 12, outlets: [], shifts: [], staff: [], cells: {}, cal: {}, frozen: {}, lock: null }; }
+function blankCopy(D) {                  // заготовка для другой организации: правила, смены, точки и календарь — без названия, работников, графика, закрытых месяцев и кода проверяющего
+  const cp = x => JSON.parse(JSON.stringify(x));
+  return Object.assign(emptyData(), { period: D.period, minRest: D.minRest, maxDay: D.maxDay, outlets: cp(D.outlets), shifts: cp(D.shifts), cal: cp(D.cal) });
+}
 function migrate(raw) {                  // принимает содержимое файла данных любой версии; null — это не файл программы
   let D = raw && typeof raw === "object" ? (raw.D && typeof raw.D === "object" ? raw.D : raw) : null;
   if (!D || typeof D.cells !== "object" || !Array.isArray(D.staff) || !Array.isArray(D.shifts)) return null;
@@ -399,4 +403,4 @@ function validate(D) {                   // список нарушений це
   return e;
 }
 
-if (typeof module !== "undefined") module.exports = { updateDue, UPD_EVERY, payBase, absDays, payTotal, shiftRegime, nightPayLive, nightPay, minorNight, touchesHoliday, physKey, deducted, absKey, earliestStart, newerVersion, hasData, fromNewer, yearBalance, ABS_NORM, parseTime, parseDate, pasteStaff, STAFF_COLS, planOf, repeatDays, copyMonth, sha256, hmac, checkCode, lockKey, codeKey, monthSig, verifyLock, setLock, keepLocked, VERSION, ABS, PERIODS, pad, iso, mdays, r2, hm, fmtT, isTime, isDate, addDays, dayType, isHoliday, calNorm, yearNorm, makeCell, work, cellOf, workOf, inStaff, nightOf, restBefore, violations, mkey, isClosed, monthStatLive, monthStat, closeMonth, openMonth, periodMonths, periodStat, overtime, normName, checkGeneral, checkShift, checkOutlet, checkWorker, parseDm, workerHasData, emptyData, migrate, validate };
+if (typeof module !== "undefined") module.exports = { updateDue, UPD_EVERY, payBase, absDays, payTotal, shiftRegime, nightPayLive, nightPay, minorNight, touchesHoliday, physKey, deducted, absKey, earliestStart, newerVersion, hasData, fromNewer, yearBalance, ABS_NORM, parseTime, parseDate, pasteStaff, STAFF_COLS, planOf, repeatDays, copyMonth, sha256, hmac, checkCode, lockKey, codeKey, monthSig, verifyLock, setLock, keepLocked, VERSION, ABS, PERIODS, pad, iso, mdays, r2, hm, fmtT, isTime, isDate, addDays, dayType, isHoliday, calNorm, yearNorm, makeCell, work, cellOf, workOf, inStaff, nightOf, restBefore, violations, mkey, isClosed, monthStatLive, monthStat, closeMonth, openMonth, periodMonths, periodStat, overtime, normName, checkGeneral, checkShift, checkOutlet, checkWorker, parseDm, workerHasData, emptyData, blankCopy, migrate, validate };
